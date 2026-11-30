@@ -48,6 +48,8 @@ Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:lo
 
 // Registro propio de jugadores desde la app móvil.
 Route::post('/register', [SignupController::class, 'store'])->middleware('throttle:register');
+// Revisa correo, celular y contraseña antes de la selfie (no crea nada).
+Route::post('/register/check', [SignupController::class, 'check'])->middleware('throttle:register-check');
 
 Route::post('/forgot-password', [PasswordResetController::class, 'forgotPassword'])->middleware('throttle:forgot-password');
 Route::post('/reset-password', [PasswordResetController::class, 'resetPassword'])->middleware('throttle:reset-password');
