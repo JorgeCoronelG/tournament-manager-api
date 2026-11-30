@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Core\Enum\Message;
+use App\Core\Enum\PlayerGender;
 use App\Core\Enum\Role as RoleEnum;
 use App\Models\Player;
 use App\Models\Role;
@@ -30,6 +31,7 @@ class MeTest extends TestCase
                 'user_code' => $user->user_code,
                 'photo_url' => $user->photo_url,
                 'birth_date' => null,
+                'gender' => null,
                 'roles' => [],
             ]);
     }
@@ -43,6 +45,17 @@ class MeTest extends TestCase
         $this->getJson('/api/user', ['Authorization' => 'Bearer '.$token])
             ->assertOk()
             ->assertJsonPath('birth_date', '1997-12-15');
+    }
+
+    public function test_includes_the_gender_of_a_player(): void
+    {
+        $user = User::factory()->create();
+        Player::factory()->gender(PlayerGender::FEMALE)->create(['user_id' => $user->id]);
+        $token = $user->createToken('test')->plainTextToken;
+
+        $this->getJson('/api/user', ['Authorization' => 'Bearer '.$token])
+            ->assertOk()
+            ->assertJsonPath('gender', 'female');
     }
 
     public function test_returns_the_roles_of_the_user_with_their_stable_code(): void
