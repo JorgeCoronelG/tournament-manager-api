@@ -84,6 +84,18 @@ class ScheduleGeneratorTest extends TestCase
             ->map(fn ($at) => $at?->format('Y-m-d H:i'))->all();
     }
 
+    public function test_generates_from_the_effective_start_date(): void
+    {
+        [$league, $tournament, $header] = $this->configured();
+        // La guardada (2026-11-02) queda antes del nuevo inicio del torneo.
+        $tournament->forceFill(['start_date' => '2026-11-09'])->save();
+
+        $this->postJson($this->api($league, $tournament, 'schedule/generate'), ['scope' => 'all'], $header)->assertOk();
+
+        $first = GameMatch::query()->where('tournament_id', $tournament->id)->whereNotNull('match_datetime')->orderBy('match_datetime')->firstOrFail();
+        $this->assertSame('2026-11-14', $first->match_datetime?->toDateString());
+    }
+
     public function test_preview_does_not_save_generate_does_and_delete_clears(): void
     {
         [$league, $tournament, $header] = $this->configured();

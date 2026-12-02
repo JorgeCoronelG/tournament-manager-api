@@ -161,7 +161,7 @@ class Message
 
     public const SCHEDULE_WINDOW_TOO_SHORT = 'Una ventana es más corta que la duración del partido.';
 
-    public const SCHEDULE_START_DATE_REQUIRED = 'Indica la fecha de inicio del calendario.';
+    public const SCHEDULE_START_DATE_BEFORE_TOURNAMENT = 'La fecha de inicio del calendario no puede ser anterior a la fecha de inicio del torneo.';
 
     public const SCHEDULE_BLOCK_TIME_PAIR = 'Indica la hora de inicio y la de fin del bloqueo, o ninguna.';
 

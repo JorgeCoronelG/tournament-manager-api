@@ -72,6 +72,60 @@ class ScheduleConfigTest extends TestCase
             ->assertJsonPath('blocks.0.start_time', null);
     }
 
+    public function test_show_defaults_to_the_tournament_start_date(): void
+    {
+        [$league, $header] = $this->leagueWithAdminHeader();
+        $tournament = $this->tournament($league, ['start_date' => '2026-11-09']);
+
+        $this->getJson($this->url($league, $tournament), $header)->assertOk()->assertJsonPath('schedule_start_date', '2026-11-09');
+
+        // Una guardada anterior al inicio se corrige al leer, sin persistirla.
+        $tournament->forceFill(['schedule_start_date' => '2026-11-02'])->save();
+
+        $this->getJson($this->url($league, $tournament), $header)->assertOk()->assertJsonPath('schedule_start_date', '2026-11-09');
+        $this->getJson($this->url($league, $tournament, '/capacity'), $header)->assertOk()->assertJsonPath('schedule_start_date', '2026-11-09');
+        $this->assertSame('2026-11-02', $tournament->fresh()?->schedule_start_date?->toDateString());
+    }
+
+    public function test_the_calendar_cannot_start_before_the_tournament(): void
+    {
+        [$league, $header] = $this->leagueWithAdminHeader();
+        $tournament = $this->tournament($league, ['start_date' => '2026-11-09']);
+        $field = Field::factory()->create(['league_id' => $league->id]);
+        $url = $this->url($league, $tournament);
+
+        $this->putJson($url, $this->config($field, ['schedule_start_date' => '2026-11-08']), $header)
+            ->assertUnprocessable()->assertJsonPath('error.schedule_start_date.0', Message::SCHEDULE_START_DATE_BEFORE_TOURNAMENT);
+
+        foreach (['2026-11-09', '2026-11-16'] as $date) {
+            $this->putJson($url, $this->config($field, ['schedule_start_date' => $date]), $header)
+                ->assertOk()->assertJsonPath('schedule_start_date', $date);
+        }
+    }
+
+    public function test_saving_with_the_old_stored_date_is_allowed_and_corrects_it(): void
+    {
+        [$league, $header] = $this->leagueWithAdminHeader();
+        $tournament = $this->tournament($league, ['start_date' => '2026-11-09']);
+        $tournament->forceFill(['schedule_start_date' => '2026-11-02'])->save();
+        $field = Field::factory()->create(['league_id' => $league->id]);
+
+        $this->putJson($this->url($league, $tournament), $this->config($field, ['schedule_start_date' => '2026-11-02']), $header)
+            ->assertOk()->assertJsonPath('schedule_start_date', '2026-11-09');
+        $this->assertSame('2026-11-09', $tournament->fresh()?->schedule_start_date?->toDateString());
+    }
+
+    public function test_windows_without_a_date_use_the_tournament_start_date(): void
+    {
+        [$league, $header] = $this->leagueWithAdminHeader();
+        $tournament = $this->tournament($league, ['start_date' => '2026-11-09']);
+        $field = Field::factory()->create(['league_id' => $league->id]);
+
+        $this->putJson($this->url($league, $tournament), $this->config($field, ['schedule_start_date' => null]), $header)
+            ->assertOk()->assertJsonPath('schedule_start_date', '2026-11-09');
+        $this->assertSame('2026-11-09', $tournament->fresh()?->schedule_start_date?->toDateString());
+    }
+
     public function test_capacity_counts_slots_per_duration_and_flags_outdated_matches(): void
     {
         [$league, $header] = $this->leagueWithAdminHeader();
@@ -97,7 +151,6 @@ class ScheduleConfigTest extends TestCase
         return [
             'inicio mayor que fin' => [['windows' => [['start_time' => '12:00', 'end_time' => '08:00']]], Message::SCHEDULE_TIME_ORDER],
             'ventana corta' => [['windows' => [['start_time' => '08:00', 'end_time' => '08:30']]], Message::SCHEDULE_WINDOW_TOO_SHORT],
-            'sin fecha de inicio' => [['schedule_start_date' => null], Message::SCHEDULE_START_DATE_REQUIRED],
             'bloqueo con una sola hora' => [['blocks' => [['date' => '2026-11-14', 'start_time' => '08:00']]], Message::SCHEDULE_BLOCK_TIME_PAIR],
         ];
     }
