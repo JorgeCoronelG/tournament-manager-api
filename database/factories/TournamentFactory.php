@@ -29,7 +29,7 @@ class TournamentFactory extends Factory
             'gender' => TournamentGender::MIXED,
             'min_age' => null,
             'max_age' => null,
-            'start_date' => fake()->date(),
+            'start_date' => today()->toDateString(),
             'status' => TournamentStatus::PLANNING,
             'rounds' => Tournament::DEFAULT_ROUNDS,
             'match_duration_minutes' => Tournament::DEFAULT_MATCH_DURATION_MINUTES,

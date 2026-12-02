@@ -102,6 +102,10 @@ class Message
 
     public const REGISTRATION_SPORT_MISMATCH = 'El equipo y el torneo deben ser del mismo deporte.';
 
+    public const TOURNAMENT_START_DATE_IN_PAST = 'La fecha de inicio no puede ser anterior a hoy.';
+
+    public const TOURNAMENT_START_DATE_PASSED = 'La fecha de inicio no puede ser anterior a hoy. Actualízala para poder iniciar el torneo.';
+
     public const TOURNAMENT_SPORT_LOCKED = 'No se puede cambiar el deporte de un torneo con equipos inscritos.';
 
     public const TEAM_SPORT_LOCKED = 'No se puede cambiar el deporte de un equipo con inscripciones activas.';
@@ -157,7 +161,7 @@ class Message
 
     public const SCHEDULE_WINDOW_TOO_SHORT = 'Una ventana es más corta que la duración del partido.';
 
-    public const SCHEDULE_START_DATE_REQUIRED = 'Indica la fecha de inicio del calendario.';
+    public const SCHEDULE_START_DATE_BEFORE_TOURNAMENT = 'La fecha de inicio del calendario no puede ser anterior a la fecha de inicio del torneo.';
 
     public const SCHEDULE_BLOCK_TIME_PAIR = 'Indica la hora de inicio y la de fin del bloqueo, o ninguna.';
 

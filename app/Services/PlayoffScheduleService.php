@@ -225,7 +225,7 @@ class PlayoffScheduleService implements PlayoffScheduleServiceInterface
             throw new CustomErrorException(Message::SCHEDULE_NO_PLAYOFF_MATCHES, Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        if ($tournament->schedule_start_date === null || $tournament->match_duration_minutes <= 0 || ! $tournament->scheduleWindows()->exists()) {
+        if ($tournament->match_duration_minutes <= 0 || ! $tournament->scheduleWindows()->exists()) {
             throw new CustomErrorException(Message::SCHEDULE_NOT_CONFIGURED, Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 

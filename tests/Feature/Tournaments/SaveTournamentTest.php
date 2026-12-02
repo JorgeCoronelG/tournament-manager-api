@@ -32,13 +32,48 @@ class SaveTournamentTest extends TestCase
         $this->assertDatabaseHas('tournaments', ['id' => $response->json('id'), 'league_id' => $league->id, 'status' => 'planning']);
     }
 
-    public function test_ages_are_optional_and_past_dates_are_allowed(): void
+    public function test_ages_are_optional(): void
     {
         [$league, $header] = $this->leagueWithAdminHeader();
 
         $this->postJson("/api/leagues/{$league->id}/tournaments", [
-            'name' => 'Histórico', 'gender' => 'mixed', 'start_date' => '2020-01-01',
+            'name' => 'Sin edades', 'gender' => 'mixed', 'start_date' => '2026-11-01',
         ], $header)->assertCreated()->assertJsonPath('min_age', null)->assertJsonPath('max_age', null);
+    }
+
+    public function test_cannot_create_with_a_past_start_date(): void
+    {
+        [$league, $header] = $this->leagueWithAdminHeader();
+
+        $this->postJson("/api/leagues/{$league->id}/tournaments", $this->payload(['start_date' => '2026-10-25']), $header)
+            ->assertStatus(422)->assertJsonPath('error.start_date.0', Message::TOURNAMENT_START_DATE_IN_PAST);
+        $this->assertDatabaseCount('tournaments', 0);
+    }
+
+    public function test_can_create_starting_today_in_mexico_city(): void
+    {
+        [$league, $header] = $this->leagueWithAdminHeader();
+        // En UTC ya es el día siguiente.
+        $this->travelTo('2026-10-26 23:30:00');
+
+        $this->postJson("/api/leagues/{$league->id}/tournaments", $this->payload(['start_date' => '2026-10-26']), $header)
+            ->assertCreated()->assertJsonPath('start_date', '2026-10-26');
+    }
+
+    public function test_a_stored_past_date_only_fails_when_it_changes(): void
+    {
+        [$league, $header] = $this->leagueWithAdminHeader();
+        $tournament = Tournament::factory()->create(['league_id' => $league->id, 'start_date' => '2026-10-01']);
+        $url = "/api/leagues/{$league->id}/tournaments/{$tournament->id}";
+
+        $this->putJson($url, $this->payload(['name' => 'Renombrado', 'start_date' => '2026-10-01']), $header)
+            ->assertOk()->assertJsonPath('name', 'Renombrado')->assertJsonPath('start_date', '2026-10-01');
+
+        $this->putJson($url, $this->payload(['start_date' => '2026-10-02']), $header)
+            ->assertStatus(422)->assertJsonPath('error.start_date.0', Message::TOURNAMENT_START_DATE_IN_PAST);
+        $this->assertSame('2026-10-01', $tournament->fresh()->start_date->format('Y-m-d'));
+
+        $this->putJson($url, $this->payload(['start_date' => '2026-10-26']), $header)->assertOk();
     }
 
     public function test_name_must_be_unique_within_the_league_ignoring_case_and_spaces(): void

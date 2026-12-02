@@ -135,6 +135,12 @@ class TournamentService extends BaseService implements TournamentServiceInterfac
     {
         $this->assertTransitionAllowed($tournament, $status);
 
+        // La fecha de inicio es la referencia de facturación y elegibilidad: aplica a cualquier rol.
+        if ($status === TournamentStatus::IN_PROGRESS
+            && $tournament->start_date->format('Y-m-d') < today()->toDateString()) {
+            throw new CustomErrorException(Message::TOURNAMENT_START_DATE_PASSED, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
         if ($status === TournamentStatus::IN_PROGRESS
             && $this->participatingTeams($tournament) < self::MIN_TEAMS_TO_START) {
             throw new CustomErrorException(Message::TOURNAMENT_START_NEEDS_TEAMS, Response::HTTP_UNPROCESSABLE_ENTITY);

@@ -594,8 +594,7 @@ class ScheduleGeneratorService implements ScheduleGeneratorServiceInterface
 
     private function isConfigured(Tournament $tournament): bool
     {
-        return $tournament->schedule_start_date !== null
-            && $tournament->match_duration_minutes > 0
+        return $tournament->match_duration_minutes > 0
             && $tournament->scheduleWindows()->exists();
     }
 }
