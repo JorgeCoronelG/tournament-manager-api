@@ -102,6 +102,10 @@ class Message
 
     public const REGISTRATION_SPORT_MISMATCH = 'El equipo y el torneo deben ser del mismo deporte.';
 
+    public const TOURNAMENT_START_DATE_IN_PAST = 'La fecha de inicio no puede ser anterior a hoy.';
+
+    public const TOURNAMENT_START_DATE_PASSED = 'La fecha de inicio no puede ser anterior a hoy. Actualízala para poder iniciar el torneo.';
+
     public const TOURNAMENT_SPORT_LOCKED = 'No se puede cambiar el deporte de un torneo con equipos inscritos.';
 
     public const TEAM_SPORT_LOCKED = 'No se puede cambiar el deporte de un equipo con inscripciones activas.';
