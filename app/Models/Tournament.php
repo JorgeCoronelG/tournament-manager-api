@@ -7,6 +7,7 @@ use App\Core\Enum\TournamentGender;
 use App\Core\Enum\TournamentStatus;
 use App\Core\Traits\AdvancedFilter;
 use App\Core\Traits\Sortable;
+use Carbon\CarbonImmutable;
 use Database\Factories\TournamentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -140,6 +141,24 @@ class Tournament extends Model
     public function registrations(): HasMany
     {
         return $this->hasMany(Registration::class);
+    }
+
+    /**
+     * Fecha desde la que corre el calendario: la guardada, con la de inicio del torneo como valor por defecto y mínimo.
+     */
+    public function effectiveScheduleStartDate(): CarbonImmutable
+    {
+        return $this->clampScheduleStartDate($this->schedule_start_date?->toDateString());
+    }
+
+    /**
+     * La fecha de calendario recibida o, si es null o anterior al inicio del torneo, la de inicio del torneo.
+     */
+    public function clampScheduleStartDate(?string $date): CarbonImmutable
+    {
+        $minimum = $this->start_date->toDateString();
+
+        return CarbonImmutable::parse($date === null || $date < $minimum ? $minimum : $date);
     }
 
     /**

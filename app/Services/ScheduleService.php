@@ -28,7 +28,7 @@ class ScheduleService implements ScheduleServiceInterface
     public function show(Tournament $tournament): array
     {
         return [
-            'schedule_start_date' => $this->startDate($tournament)?->toDateString(),
+            'schedule_start_date' => $tournament->effectiveScheduleStartDate()->toDateString(),
             'match_duration_minutes' => $tournament->match_duration_minutes,
             'windows' => $this->scheduleRepository->windows($tournament->id)->map(fn (TournamentScheduleWindow $window) => [
                 'weekday' => (int) $window->weekday,
@@ -59,32 +59,33 @@ class ScheduleService implements ScheduleServiceInterface
         $this->validateWindows($tournament, $windows, $duration);
         $this->validateBlocks($tournament, $blocks);
 
-        if ($windows !== [] && $data['schedule_start_date'] === null) {
-            throw ValidationException::withMessages(['schedule_start_date' => Message::SCHEDULE_START_DATE_REQUIRED]);
+        $startDate = $data['schedule_start_date'];
+        $this->validateStartDate($tournament, $startDate);
+
+        // Sin fecha y sin ventanas no hay calendario: se deja en null para que siga al inicio del torneo.
+        if ($startDate !== null || $windows !== []) {
+            $startDate = $tournament->clampScheduleStartDate($startDate)->toDateString();
         }
 
-        $this->scheduleRepository->replace($tournament, $data['schedule_start_date'], $windows, $blocks);
+        $this->scheduleRepository->replace($tournament, $startDate, $windows, $blocks);
 
         return $this->show($tournament->refresh());
     }
 
     public function capacity(Tournament $tournament): array
     {
-        return $this->computeCapacity($tournament, $this->startDate($tournament), $this->loadWindows($tournament), $this->loadBlocks($tournament));
+        return $this->computeCapacity($tournament, $tournament->effectiveScheduleStartDate(), $this->loadWindows($tournament), $this->loadBlocks($tournament));
     }
 
     public function plan(Tournament $tournament, array $matchdays, int $limit): array
     {
-        $startDate = $this->startDate($tournament);
         $names = [];
 
         foreach ($this->scheduleRepository->windows($tournament->id) as $window) {
             $names[(int) $window->field_id] = $window->field->name ?? '';
         }
 
-        $planned = $startDate === null
-            ? ['weeks' => [], 'assigned' => []]
-            : ScheduleCapacity::plan($startDate, $this->loadWindows($tournament), $this->loadBlocks($tournament), $this->duration($tournament), $matchdays, $limit);
+        $planned = ScheduleCapacity::plan($tournament->effectiveScheduleStartDate(), $this->loadWindows($tournament), $this->loadBlocks($tournament), $this->duration($tournament), $matchdays, $limit);
 
         return $planned + ['names' => $names];
     }
@@ -100,14 +101,8 @@ class ScheduleService implements ScheduleServiceInterface
             return array_values(array_filter($slots, fn (array $slot) => $slot['date'] === $day->toDateString()));
         }
 
-        $startDate = $this->startDate($tournament);
-
-        if ($startDate === null) {
-            return [];
-        }
-
         $day = CarbonImmutable::parse($date);
-        $slots = ScheduleCapacity::weekSlots($day->startOfWeek(CarbonImmutable::MONDAY), $startDate, $this->loadWindows($tournament), $this->loadBlocks($tournament), $this->duration($tournament));
+        $slots = ScheduleCapacity::weekSlots($day->startOfWeek(CarbonImmutable::MONDAY), $tournament->effectiveScheduleStartDate(), $this->loadWindows($tournament), $this->loadBlocks($tournament), $this->duration($tournament));
 
         return array_values(array_filter($slots, fn (array $slot) => $slot['date'] === $day->toDateString()));
     }
@@ -126,9 +121,9 @@ class ScheduleService implements ScheduleServiceInterface
     public function fitsWindows(Tournament $tournament, CarbonImmutable $at, ?int $fieldId): ?bool
     {
         $windows = $this->loadWindows($tournament);
-        $startDate = $this->startDate($tournament);
+        $startDate = $tournament->effectiveScheduleStartDate();
 
-        if ($windows === [] || $startDate === null) {
+        if ($windows === []) {
             return null;
         }
 
@@ -208,7 +203,7 @@ class ScheduleService implements ScheduleServiceInterface
     public function previewCapacity(Tournament $tournament, array $data): array
     {
         ['windows' => $windows, 'blocks' => $blocks] = $this->normalizeConfig($data);
-        $startDate = $data['schedule_start_date'] === null ? null : CarbonImmutable::parse($data['schedule_start_date']);
+        $startDate = $tournament->clampScheduleStartDate($data['schedule_start_date']);
 
         return $this->computeCapacity($tournament, $startDate, $windows, $blocks)
             + ['config_overlaps' => $this->configOverlaps($tournament, $windows)];
@@ -255,14 +250,14 @@ class ScheduleService implements ScheduleServiceInterface
      * @param  list<array{date: string, field_id: int|null, start: int|null, end: int|null}>  $blocks
      * @return array<string, mixed>
      */
-    private function computeCapacity(Tournament $tournament, ?CarbonImmutable $startDate, array $windows, array $blocks): array
+    private function computeCapacity(Tournament $tournament, CarbonImmutable $startDate, array $windows, array $blocks): array
     {
         $duration = $this->duration($tournament);
         $perMatchday = $this->scheduleRepository->matchesPerMatchday($tournament->id);
         $hasCalendar = $perMatchday !== [];
 
         // Las jornadas, en orden, van solo a las semanas con espacios; las de 0 espacios se saltan sin consumir jornada.
-        $plan = $startDate === null || ! $hasCalendar
+        $plan = ! $hasCalendar
             ? ['weeks' => [], 'assigned' => []]
             : ScheduleCapacity::plan($startDate, $windows, $blocks, $duration, array_keys($perMatchday), self::MAX_WEEKS);
 
@@ -307,7 +302,7 @@ class ScheduleService implements ScheduleServiceInterface
         $staleness = $this->staleness($tournament, $windows, $blocks, $duration, $startDate);
 
         return [
-            'schedule_start_date' => $startDate?->toDateString(),
+            'schedule_start_date' => $startDate->toDateString(),
             'match_duration_minutes' => $duration,
             'has_calendar' => $hasCalendar,
             'schedule_outdated' => $staleness['outdated'],
@@ -326,25 +321,20 @@ class ScheduleService implements ScheduleServiceInterface
      * @param  list<array{date: string, field_id: int|null, start: int|null, end: int|null}>  $blocks
      * @return array{outdated: bool, locked_outside: int}
      */
-    private function staleness(Tournament $tournament, array $windows, array $blocks, int $duration, ?CarbonImmutable $startDate): array
+    private function staleness(Tournament $tournament, array $windows, array $blocks, int $duration, CarbonImmutable $startDate): array
     {
         $outdated = false;
         $lockedOutside = 0;
         $weekSlots = [];
 
         foreach ($this->scheduleRepository->timedMatches($tournament->id) as $match) {
-            $exists = false;
+            $monday = CarbonImmutable::parse($match['date'])->startOfWeek(CarbonImmutable::MONDAY);
+            $weekSlots[$monday->toDateString()] ??= array_map(
+                fn (array $slot) => "{$slot['date']}|{$slot['field_id']}|{$slot['start']}",
+                ScheduleCapacity::weekSlots($monday, $startDate, $windows, $blocks, $duration)
+            );
 
-            if ($startDate !== null) {
-                $monday = CarbonImmutable::parse($match['date'])->startOfWeek(CarbonImmutable::MONDAY);
-                $weekSlots[$monday->toDateString()] ??= array_map(
-                    fn (array $slot) => "{$slot['date']}|{$slot['field_id']}|{$slot['start']}",
-                    ScheduleCapacity::weekSlots($monday, $startDate, $windows, $blocks, $duration)
-                );
-                $exists = in_array("{$match['date']}|{$match['field_id']}|{$match['start']}", $weekSlots[$monday->toDateString()], true);
-            }
-
-            if ($exists) {
+            if (in_array("{$match['date']}|{$match['field_id']}|{$match['start']}", $weekSlots[$monday->toDateString()], true)) {
                 continue;
             }
 
@@ -358,13 +348,6 @@ class ScheduleService implements ScheduleServiceInterface
         return ['outdated' => $outdated, 'locked_outside' => $lockedOutside];
     }
 
-    private function startDate(Tournament $tournament): ?CarbonImmutable
-    {
-        return $tournament->schedule_start_date === null
-            ? null
-            : CarbonImmutable::parse($tournament->schedule_start_date->toDateString());
-    }
-
     private function duration(Tournament $tournament): int
     {
         $raw = $tournament->getAttribute('match_duration_minutes');
@@ -375,6 +358,19 @@ class ScheduleService implements ScheduleServiceInterface
         }
 
         return $minutes;
+    }
+
+    /**
+     * No se admite una fecha anterior al inicio del torneo, salvo que sea la ya guardada: así no se bloquean los
+     * guardados que solo cambian ventanas o bloqueos (al persistir se corrige).
+     */
+    private function validateStartDate(Tournament $tournament, ?string $date): void
+    {
+        if ($date !== null
+            && $date < $tournament->start_date->toDateString()
+            && $date !== $tournament->schedule_start_date?->toDateString()) {
+            throw ValidationException::withMessages(['schedule_start_date' => Message::SCHEDULE_START_DATE_BEFORE_TOURNAMENT]);
+        }
     }
 
     /**

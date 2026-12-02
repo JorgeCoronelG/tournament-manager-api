@@ -244,6 +244,14 @@ class MatchScheduleEditTest extends TestCase
         $outside = $this->schedule($this->matches[0], ['match_datetime' => '2026-11-08 09:00:00', 'field_id' => $this->fieldA->id])->assertOk();
         $this->assertSame(['outside_schedule'], $codes($outside));
 
+        // Un sábado dentro de la ventana, pero anterior a la fecha efectiva del calendario.
+        $beforeStart = $this->schedule($this->matches[0], ['match_datetime' => '2026-10-31 09:00:00', 'field_id' => $this->fieldA->id])->assertOk();
+        $this->assertSame(['outside_schedule'], $codes($beforeStart));
+
+        $this->tournament->forceFill(['start_date' => '2026-11-09'])->save();
+        $beforeEffective = $this->schedule($this->matches[0], ['match_datetime' => '2026-11-07 09:00:00', 'field_id' => $this->fieldA->id])->assertOk();
+        $this->assertSame(['outside_schedule'], $codes($beforeEffective));
+
         $past = $this->schedule($this->matches[0], ['match_datetime' => '2020-01-04 09:00:00', 'field_id' => $this->fieldA->id])->assertOk();
         $this->assertContains('past_date', $codes($past));
     }

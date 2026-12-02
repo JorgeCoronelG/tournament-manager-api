@@ -41,7 +41,7 @@ class SaveTournamentRequest extends FormRequest
             'max_age' => $ageRules,
             'max_roster_size' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'min_matches_for_playoffs' => ['nullable', 'integer', 'min:1', 'max:65535'],
-            'start_date' => ['required', 'date_format:Y-m-d'],
+            'start_date' => ['bail', 'required', 'date_format:Y-m-d', $this->startDateNotInPast()],
             'rounds' => ['sometimes', 'integer', 'in:1,2'],
             'match_duration_minutes' => [
                 'sometimes', 'integer',
@@ -110,6 +110,26 @@ class SaveTournamentRequest extends FormRequest
 
             if ($exists) {
                 $fail(Message::TOURNAMENT_NAME_TAKEN);
+            }
+        };
+    }
+
+    /**
+     * «Hoy» es el de la zona horaria de la aplicación (America/Mexico_City). Al editar solo se valida si la fecha
+     * cambia y el torneo está en planeación; en los demás estados decide el servicio, que la tiene bloqueada.
+     */
+    private function startDateNotInPast(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $current = $this->route('tournament');
+
+            if ($current instanceof Tournament
+                && ($current->status !== TournamentStatus::PLANNING || $current->start_date->format('Y-m-d') === $value)) {
+                return;
+            }
+
+            if ($value < today()->toDateString()) {
+                $fail(Message::TOURNAMENT_START_DATE_IN_PAST);
             }
         };
     }
