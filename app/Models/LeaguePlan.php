@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Core\Enum\TournamentStatus;
 use Database\Factories\LeaguePlanFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Plan asignado a una liga: cuántos torneos activos puede tener con él, con las condiciones copiadas al asignarlo.
@@ -39,13 +41,22 @@ class LeaguePlan extends Model
     ];
 
     /**
-     * Torneos en curso o en liguilla que usan este plan.
-     *
-     * Fase 3: aún no existen las columnas que ligan el torneo con el plan de la liga. Este es el único método que hay que completar.
+     * Torneos en curso o en liguilla activados con este plan. Los listados lo precargan con
+     * withCount('occupyingTournaments').
      */
     public function occupied(): int
     {
-        return 0;
+        $preloaded = $this->getAttributes()['occupying_tournaments_count'] ?? null;
+
+        return is_numeric($preloaded) ? (int) $preloaded : $this->occupyingTournaments()->count();
+    }
+
+    /**
+     * @return HasMany<Tournament, $this>
+     */
+    public function occupyingTournaments(): HasMany
+    {
+        return $this->hasMany(Tournament::class)->whereIn('status', [TournamentStatus::IN_PROGRESS, TournamentStatus::PLAYOFFS]);
     }
 
     /**

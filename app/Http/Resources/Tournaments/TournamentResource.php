@@ -36,6 +36,11 @@ class TournamentResource extends JsonResource
             'start_date' => $this->resource->start_date->format('Y-m-d'),
             'status' => $this->resource->status->value,
             'playoffs_started' => $this->resource->playoffsStarted(),
+            // Copia guardada al activar: nunca se lee del plan de la liga, que puede haberse quitado.
+            'league_plan_id' => $this->resource->league_plan_id,
+            'plan_name' => $this->resource->plan_name,
+            'max_teams' => $this->resource->max_teams,
+            'monthly_price' => $this->resource->monthly_price,
             'created_at' => $this->resource->created_at,
         ];
     }

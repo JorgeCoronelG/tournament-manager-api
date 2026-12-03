@@ -61,6 +61,8 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value.','
     Route::middleware('league.access')->prefix('/leagues/{league}')->group(function (): void {
         Route::get('/dashboard/summary', [DashboardController::class, 'leagueSummary']);
         Route::get('/limits', [LeagueController::class, 'limits']);
+        // Solo lectura para el encargado; asignar, cambiar y quitar son del superadmin (grupo de abajo).
+        Route::get('/plans', [LeaguePlanController::class, 'index']);
 
         Route::get('/referees', [RefereeController::class, 'index']);
         Route::post('/referees', [RefereeController::class, 'store']);
@@ -216,7 +218,6 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value])->
 
     // Planes de una liga; el de otra liga responde 404.
     Route::scopeBindings()->prefix('/leagues/{league}/plans')->whereNumber(['league', 'leaguePlan'])->group(function (): void {
-        Route::get('/', [LeaguePlanController::class, 'index']);
         Route::post('/', [LeaguePlanController::class, 'store']);
         Route::put('/{leaguePlan}', [LeaguePlanController::class, 'update']);
         Route::delete('/{leaguePlan}', [LeaguePlanController::class, 'destroy']);

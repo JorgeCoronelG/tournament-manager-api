@@ -27,7 +27,7 @@ class SaveLeagueTest extends TestCase
      */
     private function store(array $body): TestResponse
     {
-        return $this->postJson('/api/leagues', self::withLimits($body), $this->authHeader($this->token));
+        return $this->postJson('/api/leagues', $body, $this->authHeader($this->token));
     }
 
     /**
@@ -35,18 +35,7 @@ class SaveLeagueTest extends TestCase
      */
     private function update(int $id, array $body): TestResponse
     {
-        return $this->putJson("/api/leagues/{$id}", self::withLimits($body), $this->authHeader($this->token));
-    }
-
-    /**
-     * El límite de torneos activos es obligatorio (null = sin límite): se completa salvo que la prueba los envíe.
-     *
-     * @param  array<string, mixed>  $body
-     * @return array<string, mixed>
-     */
-    private static function withLimits(array $body): array
-    {
-        return $body + ['max_active_tournaments' => null];
+        return $this->putJson("/api/leagues/{$id}", $body, $this->authHeader($this->token));
     }
 
     public function test_creates_a_league(): void

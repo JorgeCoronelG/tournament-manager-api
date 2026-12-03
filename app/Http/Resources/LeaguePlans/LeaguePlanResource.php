@@ -29,6 +29,8 @@ class LeaguePlanResource extends JsonResource
             'occupied' => $occupied,
             'available' => $this->resource->quantity - $occupied,
             'created_at' => $this->resource->created_at,
+            // Fecha en que se pactó: distingue asignaciones iguales.
+            'pactado_at' => $this->resource->created_at?->format('Y-m-d'),
         ];
     }
 }

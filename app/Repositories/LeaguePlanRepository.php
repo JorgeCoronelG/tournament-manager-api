@@ -22,6 +22,7 @@ class LeaguePlanRepository extends BaseRepository implements LeaguePlanRepositor
     {
         return $this->entity->newQuery()
             ->where('league_id', $league->id)
+            ->withCount('occupyingTournaments')
             ->orderBy('max_teams')
             ->orderBy('id')
             ->get();

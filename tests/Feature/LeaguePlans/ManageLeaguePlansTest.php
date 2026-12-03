@@ -3,11 +3,12 @@
 namespace Tests\Feature\LeaguePlans;
 
 use App\Core\Enum\Message;
+use App\Core\Enum\TournamentStatus;
 use App\Models\League;
 use App\Models\LeaguePlan;
 use App\Models\Plan;
+use App\Models\Tournament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Route;
 use Tests\Feature\Leagues\InteractsWithLeagues;
 use Tests\TestCase;
 
@@ -40,13 +41,15 @@ class ManageLeaguePlansTest extends TestCase
         return LeaguePlan::factory()->create(['league_id' => $this->league->id] + $attributes);
     }
 
-    private function simulateOccupied(): void
+    private function occupy(LeaguePlan $leaguePlan, TournamentStatus $status = TournamentStatus::IN_PROGRESS): Tournament
     {
-        // Hasta la fase 3 ningún torneo ocupa un plan de la liga: se simula en el binding de la ruta.
-        Route::bind('leaguePlan', fn (string $id) => OccupiedLeaguePlan::query()->findOrFail($id));
+        $tournament = Tournament::factory()->status($status)->create(['league_id' => $leaguePlan->league_id]);
+        $tournament->forceFill(['league_plan_id' => $leaguePlan->id])->save();
+
+        return $tournament;
     }
 
-    public function test_a_league_admin_cannot_manage_league_plans_not_even_in_their_league(): void
+    public function test_a_league_admin_only_reads_the_plans_of_their_league(): void
     {
         $admin = $this->createLeagueAdmin();
         $this->league->update(['admin_user_id' => $admin->id]);
@@ -54,7 +57,11 @@ class ManageLeaguePlansTest extends TestCase
         $header = $this->authHeader($admin->createToken('t')->plainTextToken);
         $payload = ['plan_id' => $leaguePlan->plan_id, 'quantity' => 3];
 
-        $this->getJson($this->url, $header)->assertForbidden();
+        $this->getJson($this->url, $header)->assertOk()
+            ->assertJsonPath('0.id', $leaguePlan->id)
+            ->assertJsonPath('0.pactado_at', '2026-10-26')
+            ->assertJsonMissingPath('0.created_by');
+        $this->getJson('/api/leagues/'.League::factory()->create()->id.'/plans', $header)->assertForbidden();
         $this->postJson($this->url, $payload, $header)->assertForbidden();
         $this->putJson("{$this->url}/{$leaguePlan->id}", $payload, $header)->assertForbidden();
         $this->deleteJson("{$this->url}/{$leaguePlan->id}", [], $header)->assertForbidden();
@@ -125,7 +132,10 @@ class ManageLeaguePlansTest extends TestCase
     public function test_an_occupied_league_plan_limits_quantity_and_cannot_be_removed(): void
     {
         $leaguePlan = $this->leaguePlan(['quantity' => 3]);
-        $this->simulateOccupied();
+        $this->occupy($leaguePlan);
+        $this->occupy($leaguePlan, TournamentStatus::PLAYOFFS);
+        $this->occupy($leaguePlan, TournamentStatus::FINISHED);
+        $this->getJson($this->url, $this->header)->assertOk()->assertJsonPath('0.occupied', 2)->assertJsonPath('0.available', 1);
         $url = "{$this->url}/{$leaguePlan->id}";
 
         $this->putJson($url, ['quantity' => 1], $this->header)

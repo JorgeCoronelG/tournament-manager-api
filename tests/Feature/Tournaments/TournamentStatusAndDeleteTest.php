@@ -22,7 +22,7 @@ class TournamentStatusAndDeleteTest extends TestCase
         Registration::factory()->count(2)->create(['tournament_id' => $tournament->id]);
         $url = "/api/leagues/{$league->id}/tournaments/{$tournament->id}/status";
 
-        $this->patchJson($url, ['status' => 'in_progress'], $header)->assertOk()->assertJsonPath('status', 'in_progress');
+        $this->patchJson($url, $this->activation($tournament), $header)->assertOk()->assertJsonPath('status', 'in_progress');
         $this->patchJson($url, ['status' => 'finished'], $header)->assertOk()->assertJsonPath('status', 'finished');
         $this->assertSame(TournamentStatus::FINISHED, $tournament->fresh()->status);
     }
@@ -33,7 +33,7 @@ class TournamentStatusAndDeleteTest extends TestCase
         $tournament = Tournament::factory()->create(['league_id' => $league->id]);
         $url = "/api/leagues/{$league->id}/tournaments/{$tournament->id}/status";
 
-        $this->patchJson($url, ['status' => 'in_progress'], $header)
+        $this->patchJson($url, $this->activation($tournament), $header)
             ->assertStatus(422)->assertJsonPath('error', Message::TOURNAMENT_START_NEEDS_TEAMS);
 
         // Una inscripción activa no basta; una eliminada o en baja tampoco cuenta.
@@ -41,12 +41,12 @@ class TournamentStatusAndDeleteTest extends TestCase
         Registration::factory()->create(['tournament_id' => $tournament->id])->delete();
         Registration::factory()->status(RegistrationStatus::WITHDRAWN)->create(['tournament_id' => $tournament->id]);
 
-        $this->patchJson($url, ['status' => 'in_progress'], $header)->assertStatus(422);
+        $this->patchJson($url, $this->activation($tournament), $header)->assertStatus(422);
         $this->assertSame(TournamentStatus::PLANNING, $tournament->fresh()->status);
 
         Registration::factory()->create(['tournament_id' => $tournament->id]);
 
-        $this->patchJson($url, ['status' => 'in_progress'], $header)->assertOk()->assertJsonPath('status', 'in_progress');
+        $this->patchJson($url, $this->activation($tournament), $header)->assertOk()->assertJsonPath('status', 'in_progress');
     }
 
     public function test_cannot_start_with_a_past_start_date_whatever_the_role(): void
@@ -58,7 +58,7 @@ class TournamentStatusAndDeleteTest extends TestCase
 
         foreach ([$header, $this->otherUserHeader((string) Role::SUPERADMIN->value)] as $auth) {
             $this->app['auth']->forgetGuards();
-            $this->patchJson($url, ['status' => 'in_progress'], $auth)
+            $this->patchJson($url, $this->activation($tournament), $auth)
                 ->assertStatus(422)->assertJsonPath('error', Message::TOURNAMENT_START_DATE_PASSED);
         }
         $this->assertSame(TournamentStatus::PLANNING, $tournament->fresh()->status);
@@ -81,7 +81,7 @@ class TournamentStatusAndDeleteTest extends TestCase
         $tournament = Tournament::factory()->create(['league_id' => $league->id, 'start_date' => $startDate]);
         Registration::factory()->count(2)->create(['tournament_id' => $tournament->id]);
 
-        $this->patchJson("/api/leagues/{$league->id}/tournaments/{$tournament->id}/status", ['status' => 'in_progress'], $header)
+        $this->patchJson("/api/leagues/{$league->id}/tournaments/{$tournament->id}/status", $this->activation($tournament), $header)
             ->assertOk()->assertJsonPath('status', 'in_progress');
     }
 

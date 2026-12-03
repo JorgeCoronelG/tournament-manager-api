@@ -7,6 +7,7 @@ use App\Core\Contracts\BaseRepositoryInterface;
 use App\Core\Enum\TournamentGender;
 use App\Core\Enum\TournamentStatus;
 use App\Models\League;
+use App\Models\LeaguePlan;
 use App\Models\Tournament;
 use App\Models\TournamentGroup;
 use Illuminate\Database\Eloquent\Collection;
@@ -89,4 +90,9 @@ interface TournamentRepositoryInterface extends BaseRepositoryInterface
     public function updateModel(Tournament $tournament, array $data): Tournament;
 
     public function updateStatus(Tournament $tournament, TournamentStatus $status): Tournament;
+
+    /**
+     * Cambia a en curso guardando el plan de la liga y la copia de su nombre, tope y precio.
+     */
+    public function activateWithPlan(Tournament $tournament, LeaguePlan $leaguePlan): Tournament;
 }

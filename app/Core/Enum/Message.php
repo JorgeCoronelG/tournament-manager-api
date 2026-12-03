@@ -108,6 +108,14 @@ class Message
 
     public const PLAN_NAME_TAKEN = 'Ya existe un plan con ese nombre.';
 
+    public const TOURNAMENT_PLAN_REQUIRED = 'Elige el plan con el que se activará el torneo.';
+
+    public const TOURNAMENT_LEAGUE_WITHOUT_PLANS = 'Tu liga no tiene planes asignados. Contacta al administrador de Velto.';
+
+    public const TOURNAMENT_PLAN_NOT_IN_LEAGUE = 'El plan elegido no pertenece a la liga del torneo.';
+
+    public const TOURNAMENT_PLAN_FULL = 'Este plan ya no tiene lugares disponibles.';
+
     public const PLAN_INACTIVE_NOT_ASSIGNABLE = 'El plan está inactivo y no se puede asignar.';
 
     public const LEAGUE_PLAN_QUANTITY_BELOW_OCCUPIED = 'La cantidad no puede ser menor a los torneos que ya usan este plan.';
@@ -126,14 +134,14 @@ class Message
 
     public const PLAYER_NOT_BANNED = 'El jugador no está vetado en esta liga.';
 
-    public static function getMessageLeagueLimitActiveTournaments(int $limit): string
-    {
-        return "Esta liga permite {$limit} torneo(s) activo(s) a la vez. Finaliza uno o solicita ampliar el límite.";
-    }
-
-    public static function getMessageLeagueLimitTeams(int $limit): string
+    public static function getMessageTournamentTeamLimit(int $limit): string
     {
         return "Esta liga permite hasta {$limit} equipos inscritos por torneo.";
+    }
+
+    public static function getMessagePlanTeamsExceeded(int $teams, int $max): string
+    {
+        return "El torneo tiene {$teams} equipos y este plan permite {$max}. Elige un plan con mayor tope o da de baja equipos.";
     }
 
     public static function getMessagePlayerGenderLocked(string $tournaments): string

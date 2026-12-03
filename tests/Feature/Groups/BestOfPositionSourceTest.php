@@ -326,7 +326,7 @@ class BestOfPositionSourceTest extends TestCase
         $this->createPlayoff($league, $tournament, $header, $this->sources($groups));
         $url = $this->base($league, $tournament).'/status';
 
-        $this->patchJson($url, ['status' => 'in_progress'], $header)->assertOk();
+        $this->patchJson($url, $this->activation($tournament), $header)->assertOk();
     }
 
     public function test_preview_shows_the_comparison_and_marks_the_qualified_best_fourth(): void
