@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\MatchController;
 use App\Http\Controllers\Api\MatchScheduleController;
 use App\Http\Controllers\Api\MyLeagueController;
 use App\Http\Controllers\Api\PasswordResetController;
+use App\Http\Controllers\Api\PlanController;
 use App\Http\Controllers\Api\PlayerController;
 use App\Http\Controllers\Api\PlayoffController;
 use App\Http\Controllers\Api\RefereeController;
@@ -211,4 +212,12 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value])->
     Route::put('/leagues/{id}', [LeagueController::class, 'update']);
     Route::patch('/leagues/{id}/status', [LeagueController::class, 'updateStatus']);
     Route::delete('/leagues/{id}', [LeagueController::class, 'destroy']);
+
+    // Catálogo de planes: sin DELETE, solo se desactivan.
+    Route::get('/plans', [PlanController::class, 'index']);
+    Route::post('/plans', [PlanController::class, 'store']);
+    Route::get('/plans/{plan}', [PlanController::class, 'show'])->whereNumber('plan');
+    Route::put('/plans/{plan}', [PlanController::class, 'update'])->whereNumber('plan');
+    Route::patch('/plans/{plan}/status', [PlanController::class, 'updateStatus'])->whereNumber('plan');
+    Route::post('/plans/{plan}/duplicate', [PlanController::class, 'duplicate'])->whereNumber('plan');
 });

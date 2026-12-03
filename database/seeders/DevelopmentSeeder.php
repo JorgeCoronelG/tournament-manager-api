@@ -110,6 +110,7 @@ class DevelopmentSeeder extends Seeder
     public function run(): void
     {
         $this->seedSuperAdmin();
+        $this->call(PlansSeeder::class);
 
         // El límite de equipos por torneo está reservado para los planes futuros: en bases ya sembradas se limpia.
         League::query()->update(['max_teams_per_tournament' => null]);

@@ -106,6 +106,10 @@ class Message
 
     public const TOURNAMENT_START_DATE_PASSED = 'La fecha de inicio no puede ser anterior a hoy. Actualízala para poder iniciar el torneo.';
 
+    public const PLAN_NAME_TAKEN = 'Ya existe un plan con ese nombre.';
+
+    public const PLAN_IN_USE_LOCKED = 'Este plan ya está en uso. Para cambiar el tope o el precio, duplícalo como plan nuevo.';
+
     public const TOURNAMENT_SPORT_LOCKED = 'No se puede cambiar el deporte de un torneo con equipos inscritos.';
 
     public const TEAM_SPORT_LOCKED = 'No se puede cambiar el deporte de un equipo con inscripciones activas.';
