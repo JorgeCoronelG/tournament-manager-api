@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Contracts\Repositories\LeaguePlanRepositoryInterface;
 use App\Contracts\Repositories\PlayoffRepositoryInterface;
 use App\Contracts\Repositories\RegistrationRepositoryInterface;
 use App\Contracts\Repositories\RosterRepositoryInterface;
@@ -38,6 +39,7 @@ class TournamentService extends BaseService implements TournamentServiceInterfac
         protected RosterRepositoryInterface $rosterRepository,
         protected GroupServiceInterface $groupService,
         protected PlayoffRepositoryInterface $playoffRepository,
+        protected LeaguePlanRepositoryInterface $leaguePlanRepository,
     ) {
         parent::__construct($tournamentRepository);
     }
@@ -131,7 +133,7 @@ class TournamentService extends BaseService implements TournamentServiceInterfac
         }
     }
 
-    public function changeStatus(Tournament $tournament, TournamentStatus $status): Tournament
+    public function changeStatus(Tournament $tournament, TournamentStatus $status, ?int $leaguePlanId = null): Tournament
     {
         $this->assertTransitionAllowed($tournament, $status);
 
@@ -159,30 +161,48 @@ class TournamentService extends BaseService implements TournamentServiceInterfac
             return $this->tournamentRepository->updateStatus($tournament, $status);
         }
 
-        // Con la liga bloqueada, dos peticiones simultáneas no pueden iniciar torneos por encima del límite.
-        return DB::transaction(function () use ($tournament, $status): Tournament {
-            $this->assertLeagueLimitsAllowStart($tournament);
-
-            return $this->tournamentRepository->updateStatus($tournament, $status);
-        });
+        return $this->activate($tournament, $leaguePlanId);
     }
 
     /**
-     * Iniciar un torneo exige un lugar entre los activos de la liga (en curso o en liguilla) y que sus inscripciones
-     * activas no superen el máximo por torneo. Aplica a cualquier usuario; los límites en null no restringen.
+     * Activa con un plan de la liga. Con la liga bloqueada, dos peticiones simultáneas no pueden ocupar el mismo
+     * último lugar; con el torneo bloqueado, no entran inscripciones entre el conteo de equipos y el guardado.
+     * Aplica a cualquier usuario.
+     *
+     * @throws CustomErrorException
      */
-    private function assertLeagueLimitsAllowStart(Tournament $tournament): void
+    private function activate(Tournament $tournament, ?int $leaguePlanId): Tournament
     {
-        $league = $this->tournamentRepository->lockLeague($tournament->league_id);
+        return DB::transaction(function () use ($tournament, $leaguePlanId): Tournament {
+            $league = $this->tournamentRepository->lockLeague($tournament->league_id);
+            $this->assertTransitionAllowed($this->registrationRepository->lockTournament($tournament->id), TournamentStatus::IN_PROGRESS);
 
-        if ($league->max_active_tournaments !== null
-            && $this->tournamentRepository->countByLeagueAndStatuses($league->id, [TournamentStatus::IN_PROGRESS, TournamentStatus::PLAYOFFS]) >= $league->max_active_tournaments) {
-            throw new CustomErrorException(Message::getMessageLeagueLimitActiveTournaments($league->max_active_tournaments), Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
+            $leaguePlans = $this->leaguePlanRepository->findByLeague($league);
+            $unprocessable = Response::HTTP_UNPROCESSABLE_ENTITY;
 
-        if ($league->max_teams_per_tournament !== null && $this->participatingTeams($tournament) > $league->max_teams_per_tournament) {
-            throw new CustomErrorException(Message::getMessageLeagueLimitTeams($league->max_teams_per_tournament), Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
+            if ($leaguePlans->isEmpty()) {
+                throw new CustomErrorException(Message::TOURNAMENT_LEAGUE_WITHOUT_PLANS, $unprocessable);
+            }
+
+            if ($leaguePlanId === null) {
+                throw new CustomErrorException(Message::TOURNAMENT_PLAN_REQUIRED, $unprocessable);
+            }
+
+            $leaguePlan = $leaguePlans->firstWhere('id', $leaguePlanId)
+                ?? throw new CustomErrorException(Message::TOURNAMENT_PLAN_NOT_IN_LEAGUE, $unprocessable);
+
+            if ($leaguePlan->occupied() >= $leaguePlan->quantity) {
+                throw new CustomErrorException(Message::TOURNAMENT_PLAN_FULL, $unprocessable);
+            }
+
+            $teams = $this->participatingTeams($tournament);
+
+            if ($teams > $leaguePlan->max_teams) {
+                throw new CustomErrorException(Message::getMessagePlanTeamsExceeded($teams, $leaguePlan->max_teams), $unprocessable);
+            }
+
+            return $this->tournamentRepository->activateWithPlan($tournament, $leaguePlan);
+        });
     }
 
     /**

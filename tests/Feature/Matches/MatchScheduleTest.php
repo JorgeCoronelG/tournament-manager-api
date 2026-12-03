@@ -123,11 +123,11 @@ class MatchScheduleTest extends TestCase
         $tournament->forceFill(['min_matches_for_playoffs' => 4])->save();
         $url = "/api/leagues/{$league->id}/tournaments/{$tournament->id}/status";
 
-        $this->patchJson($url, ['status' => 'in_progress'], $header)->assertStatus(422)
+        $this->patchJson($url, $this->activation($tournament), $header)->assertStatus(422)
             ->assertJsonPath('error', Message::getMessageMinMatchesExceed(4, 'Fase regular', 3).' Ajusta el torneo antes de iniciar.');
 
         $tournament->forceFill(['min_matches_for_playoffs' => 3])->save();
-        $this->patchJson($url, ['status' => 'in_progress'], $header)->assertOk();
+        $this->patchJson($url, $this->activation($tournament), $header)->assertOk();
     }
 
     public function test_banned_teams_do_not_play(): void

@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Http\Requests\LeaguePlans;
+
+use App\Models\LeaguePlan;
+use Illuminate\Foundation\Http\FormRequest;
+
+/**
+ * Que el plan esté activo lo valida LeaguePlanService.
+ */
+class StoreLeaguePlanRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'plan_id' => ['required', 'integer', 'exists:plans,id'],
+            'quantity' => ['required', 'integer', 'between:'.LeaguePlan::MIN_QUANTITY.','.LeaguePlan::MAX_QUANTITY],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'plan_id' => 'plan',
+            'quantity' => 'cantidad',
+        ];
+    }
+}

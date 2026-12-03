@@ -83,6 +83,9 @@ class Tournament extends Model
         'schedule_start_date' => 'date',
         'tiebreakers' => 'array',
         'walkover_goals' => 'integer',
+        'league_plan_id' => 'integer',
+        'max_teams' => 'integer',
+        'monthly_price' => 'float',
     ];
 
     /**
@@ -91,6 +94,16 @@ class Tournament extends Model
     public function league(): BelongsTo
     {
         return $this->belongsTo(League::class);
+    }
+
+    /**
+     * Plan de la liga con el que se activó; null en planeación y en torneos anteriores a los planes.
+     *
+     * @return BelongsTo<LeaguePlan, $this>
+     */
+    public function leaguePlan(): BelongsTo
+    {
+        return $this->belongsTo(LeaguePlan::class);
     }
 
     /**

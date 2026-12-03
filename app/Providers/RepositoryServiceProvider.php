@@ -29,6 +29,8 @@ class RepositoryServiceProvider extends ServiceProvider
         'PlayoffRepositoryInterface' => 'PlayoffRepository',
         'ScheduleRepositoryInterface' => 'ScheduleRepository',
         'DashboardRepositoryInterface' => 'DashboardRepository',
+        'PlanRepositoryInterface' => 'PlanRepository',
+        'LeaguePlanRepositoryInterface' => 'LeaguePlanRepository',
         'FeedRepositoryInterface' => 'FeedRepository',
     ];
 

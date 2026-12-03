@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use App\Models\LeaguePlan;
+use App\Models\Tournament;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
@@ -20,5 +22,17 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         $this->travelTo(self::FIXED_NOW);
+    }
+
+    /**
+     * Body para activar el torneo: le asigna a su liga un plan amplio y lo elige.
+     *
+     * @return array{status: string, league_plan_id: int}
+     */
+    protected function activation(Tournament $tournament): array
+    {
+        $leaguePlan = LeaguePlan::factory()->create(['league_id' => $tournament->league_id, 'quantity' => 50, 'max_teams' => 200]);
+
+        return ['status' => 'in_progress', 'league_plan_id' => $leaguePlan->id];
     }
 }

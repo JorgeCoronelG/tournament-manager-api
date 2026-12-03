@@ -66,12 +66,14 @@ class RegistrationService extends BaseService implements RegistrationServiceInte
             // Con el torneo bloqueado, el estado y los nombres que se leen no cambian hasta guardar.
             $locked = $this->registrationRepository->lockTournament($tournament->id);
 
+            // Antes de la regla de estado: en curso o liguilla, pasar del tope del plan se informa como tal.
+            $this->assertWithinTeamLimit($locked, count($teamIds));
+
             if ($locked->status !== TournamentStatus::PLANNING) {
                 throw new CustomErrorException(Message::REGISTRATION_TOURNAMENT_NOT_PLANNING, Response::HTTP_UNPROCESSABLE_ENTITY);
             }
 
             $this->assertTeamsCanRegister($locked, $teamIds);
-            $this->assertWithinTeamLimit($locked, count($teamIds));
 
             return new Collection(array_map(
                 fn (int $teamId) => $this->registrationRepository->register($locked->id, $teamId)->load(['team.manager', 'group']),
@@ -99,23 +101,24 @@ class RegistrationService extends BaseService implements RegistrationServiceInte
     }
 
     /**
-     * Con el torneo bloqueado, las inscripciones activas (sin bajas ni equipos vetados) más las nuevas no pueden pasar
-     * del máximo de la liga; null = sin límite. Un equipo de la liga sin inscripción no cuenta.
+     * Con el torneo bloqueado, en curso o liguilla las inscripciones activas (sin bajas ni equipos vetados) más las
+     * nuevas no pueden pasar del tope copiado del plan. En planeación se valida al activar; sin tope copiado (activado
+     * antes de los planes) no hay límite.
      *
      * @throws CustomErrorException
      */
     private function assertWithinTeamLimit(Tournament $tournament, int $new): void
     {
-        $limit = $tournament->loadMissing('league')->league?->max_teams_per_tournament;
+        $limit = $tournament->max_teams;
 
-        if ($limit === null) {
+        if ($limit === null || ! in_array($tournament->status, [TournamentStatus::IN_PROGRESS, TournamentStatus::PLAYOFFS], true)) {
             return;
         }
 
         $current = $this->registrationRepository->countActiveByTournament($tournament->id) - $this->registrationRepository->countBannedTeamsByTournament($tournament->id);
 
         if ($current + $new > $limit) {
-            throw new CustomErrorException(Message::getMessageLeagueLimitTeams($limit), Response::HTTP_UNPROCESSABLE_ENTITY);
+            throw new CustomErrorException(Message::getMessageTournamentTeamLimit($limit), Response::HTTP_UNPROCESSABLE_ENTITY);
         }
     }
 

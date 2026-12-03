@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\Repositories\FieldRepositoryInterface;
+use App\Contracts\Repositories\LeaguePlanRepositoryInterface;
 use App\Contracts\Repositories\LeagueRepositoryInterface;
 use App\Contracts\Repositories\TournamentRepositoryInterface;
 use App\Contracts\Services\LeagueServiceInterface;
@@ -19,7 +20,6 @@ use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Spatie\LaravelData\Data;
-use Spatie\LaravelData\Optional;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -31,6 +31,7 @@ class LeagueService extends BaseService implements LeagueServiceInterface
         protected LeagueRepositoryInterface $leagueRepository,
         protected TournamentRepositoryInterface $tournamentRepository,
         protected FieldRepositoryInterface $fieldRepository,
+        protected LeaguePlanRepositoryInterface $leaguePlanRepository,
     ) {
         parent::__construct($leagueRepository);
     }
@@ -41,23 +42,9 @@ class LeagueService extends BaseService implements LeagueServiceInterface
     public function create(Data $data): League
     {
         /** @var League $league */
-        $league = $this->leagueRepository->create([
-            'name' => $data->name,
-            'admin_user_id' => $data->admin_user_id,
-        ] + $this->limitAttributes($data));
+        $league = $this->leagueRepository->create(['name' => $data->name, 'admin_user_id' => $data->admin_user_id]);
 
         return $league->load('admin');
-    }
-
-    /**
-     * Límites del body (null = sin límite). `max_teams_per_tournament` (reservado para los planes futuros) solo cambia si viene.
-     *
-     * @return array<string, mixed>
-     */
-    private function limitAttributes(LeagueData $data): array
-    {
-        return ['max_active_tournaments' => $data->max_active_tournaments]
-            + ($data->max_teams_per_tournament instanceof Optional ? [] : ['max_teams_per_tournament' => $data->max_teams_per_tournament]);
     }
 
     /**
@@ -66,10 +53,7 @@ class LeagueService extends BaseService implements LeagueServiceInterface
     public function update(int|string $id, Data $data): League
     {
         /** @var League $league */
-        $league = $this->leagueRepository->update($id, [
-            'name' => $data->name,
-            'admin_user_id' => $data->admin_user_id,
-        ] + $this->limitAttributes($data));
+        $league = $this->leagueRepository->update($id, ['name' => $data->name, 'admin_user_id' => $data->admin_user_id]);
 
         return $league->load('admin');
     }
@@ -108,9 +92,28 @@ class LeagueService extends BaseService implements LeagueServiceInterface
             ];
         }
 
+        $plans = [];
+        $totals = ['quantity_total' => 0, 'occupied_total' => 0, 'available_total' => 0];
+
+        foreach ($this->leaguePlanRepository->findByLeague($league) as $leaguePlan) {
+            $occupied = $leaguePlan->occupied();
+            $plans[] = [
+                'id' => $leaguePlan->id,
+                'plan_name' => $leaguePlan->plan_name,
+                'max_teams' => $leaguePlan->max_teams,
+                'monthly_price' => $leaguePlan->monthly_price,
+                'quantity' => $leaguePlan->quantity,
+                'occupied' => $occupied,
+                'available' => $leaguePlan->quantity - $occupied,
+            ];
+            $totals['quantity_total'] += $leaguePlan->quantity;
+            $totals['occupied_total'] += $occupied;
+            $totals['available_total'] += $leaguePlan->quantity - $occupied;
+        }
+
         return [
-            'max_active_tournaments' => $league->max_active_tournaments,
-            'max_teams_per_tournament' => $league->max_teams_per_tournament,
+            'plans' => $plans,
+            'totals' => $totals,
             'usage' => [
                 'active_tournaments' => $tournaments->whereIn('status', [TournamentStatus::IN_PROGRESS, TournamentStatus::PLAYOFFS])->count(),
                 'tournaments' => $rows,

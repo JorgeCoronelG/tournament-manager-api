@@ -234,13 +234,13 @@ class TournamentConfigTest extends TestCase
         $withoutGroup->forceFill(['group_id' => null])->save();
         $url = $this->url($league, $tournament).'/status';
 
-        $this->patchJson($url, ['status' => 'in_progress'], $header)
+        $this->patchJson($url, $this->activation($tournament), $header)
             ->assertStatus(422)->assertJsonPath('error', Message::TOURNAMENT_START_NEEDS_GROUPS);
         $this->assertSame(TournamentStatus::PLANNING, $tournament->fresh()->status);
 
         $withoutGroup->forceFill(['group_id' => $tournament->groups()->value('id')])->save();
 
-        $this->patchJson($url, ['status' => 'in_progress'], $header)->assertOk();
+        $this->patchJson($url, $this->activation($tournament), $header)->assertOk();
     }
 
     public function test_tiebreaker_catalog(): void

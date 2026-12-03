@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Contracts\Repositories\ScheduleRepositoryInterface;
+use App\Contracts\Repositories\TournamentRepositoryInterface;
 use App\Contracts\Services\MatchServiceInterface;
 use App\Contracts\Services\PlayoffScheduleServiceInterface;
 use App\Contracts\Services\PlayoffServiceInterface;
@@ -23,7 +24,9 @@ use App\Core\Enum\TournamentStatus;
 use App\Models\Field;
 use App\Models\GameMatch;
 use App\Models\League;
+use App\Models\LeaguePlan;
 use App\Models\LeagueReferee;
+use App\Models\Plan;
 use App\Models\Player;
 use App\Models\PlayerLeagueBan;
 use App\Models\PlayoffSource;
@@ -81,7 +84,7 @@ class DevelopmentSeeder extends Seeder
     /**
      * Ligas demo: canchas, equipos propios y escenarios de torneo (el índice es el patrón de ventanas).
      *
-     * @var array<int, array{fields: int, teams: int, tournaments: list<string>, limits?: array{max_active_tournaments: int|null}}>
+     * @var array<int, array{fields: int, teams: int, tournaments: list<string>}>
      */
     private const DEMO_LEAGUES = [
         1 => ['fields' => 3, 'teams' => 8, 'tournaments' => ['regular', 'playoffs', 'groups']],
@@ -91,9 +94,11 @@ class DevelopmentSeeder extends Seeder
         5 => ['fields' => 2, 'teams' => 25, 'tournaments' => ['t25_tied', 'minimums']],
         6 => ['fields' => 3, 'teams' => 16, 'tournaments' => ['tied_ten', 'tied_groups']],
         7 => ['fields' => 3, 'teams' => 16, 'tournaments' => ['finished_one', 'finished_two', 'finished_groups', 'finished_none']],
-        // Un solo torneo activo permitido: el torneo en curso ya ocupa el lugar, así que iniciar el de planeación se rechaza.
-        8 => ['fields' => 2, 'teams' => 10, 'tournaments' => ['regular', 'groups'], 'limits' => ['max_active_tournaments' => 1]],
+        // Un solo lugar en sus planes (ver seedLeaguePlans).
+        8 => ['fields' => 2, 'teams' => 10, 'tournaments' => ['regular', 'groups']],
     ];
+
+    private const SINGLE_PLACE_DEMO_LEAGUE = 8;
 
     /** Equipos por liga. */
     private const TEAM_NAMES = [
@@ -110,9 +115,7 @@ class DevelopmentSeeder extends Seeder
     public function run(): void
     {
         $this->seedSuperAdmin();
-
-        // El límite de equipos por torneo está reservado para los planes futuros: en bases ya sembradas se limpia.
-        League::query()->update(['max_teams_per_tournament' => null]);
+        $this->call(PlansSeeder::class);
 
         $leagues = $this->seedLeagues();
         $this->seedTournaments($leagues);
@@ -132,6 +135,53 @@ class DevelopmentSeeder extends Seeder
         $this->seedInactiveLeague();
         $this->seedMobileRosterTestData($leagues);
         $this->seedRefereeTestMatches($leagues);
+        $this->seedLeaguePlans();
+    }
+
+    /**
+     * Planes asignados para poder activar torneos: a cada liga sin ninguno, «Hasta 32 equipos» con varios lugares y
+     * «Hasta 8 equipos» con uno (para probar el tope). La liga demo de un solo lugar recibe uno ya ocupado por su
+     * torneo en curso, así que activar el de planeación se rechaza. Los demás torneos en curso quedan sin plan, como
+     * los anteriores a esta función.
+     */
+    private function seedLeaguePlans(): void
+    {
+        $plans = Plan::query()->get()->keyBy('name');
+        $createdBy = User::query()->where('email', 'admin@example.com')->value('id');
+
+        foreach (League::query()->orderBy('id')->get() as $league) {
+            if ($league->leaguePlans()->exists()) {
+                continue;
+            }
+
+            $single = $league->name === self::DEMO_LEAGUE_PREFIX.self::SINGLE_PLACE_DEMO_LEAGUE;
+            $assignments = $single ? ['Hasta 16 equipos' => 1] : ['Hasta 32 equipos' => 5, 'Hasta 8 equipos' => 1];
+
+            foreach ($assignments as $name => $quantity) {
+                $plan = $plans->get($name);
+
+                if ($plan === null) {
+                    continue;
+                }
+
+                $leaguePlan = new LeaguePlan;
+                $leaguePlan->forceFill([
+                    'league_id' => $league->id,
+                    'plan_id' => $plan->id,
+                    'quantity' => $quantity,
+                    'plan_name' => $plan->name,
+                    'max_teams' => $plan->max_teams,
+                    'monthly_price' => $plan->monthly_price,
+                    'created_by' => $createdBy,
+                ])->save();
+
+                $running = $single ? $league->tournaments()->where('status', TournamentStatus::IN_PROGRESS)->first() : null;
+
+                if ($running !== null) {
+                    app(TournamentRepositoryInterface::class)->activateWithPlan($running, $leaguePlan);
+                }
+            }
+        }
     }
 
     /**
@@ -1118,7 +1168,7 @@ class DevelopmentSeeder extends Seeder
             DB::transaction(function () use ($number, $name, $spec, $managerIds): void {
                 $admin = User::factory()->create(['user_code' => sprintf('LIGAD%02d', $number), 'phone' => $this->phone()]);
                 $admin->roles()->sync([RoleEnum::LEAGUE_ADMIN->value]);
-                $league = League::factory()->create(['admin_user_id' => $admin->id, 'name' => $name] + ($spec['limits'] ?? []));
+                $league = League::factory()->create(['admin_user_id' => $admin->id, 'name' => $name]);
 
                 for ($field = 1; $field <= $spec['fields']; $field++) {
                     Field::factory()->create(['league_id' => $league->id, 'name' => "Cancha {$field}"]);

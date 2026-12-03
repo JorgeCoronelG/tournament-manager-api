@@ -8,11 +8,13 @@ use App\Http\Controllers\Api\FeedController;
 use App\Http\Controllers\Api\FieldController;
 use App\Http\Controllers\Api\GroupController;
 use App\Http\Controllers\Api\LeagueController;
+use App\Http\Controllers\Api\LeaguePlanController;
 use App\Http\Controllers\Api\ManagerRosterController;
 use App\Http\Controllers\Api\MatchController;
 use App\Http\Controllers\Api\MatchScheduleController;
 use App\Http\Controllers\Api\MyLeagueController;
 use App\Http\Controllers\Api\PasswordResetController;
+use App\Http\Controllers\Api\PlanController;
 use App\Http\Controllers\Api\PlayerController;
 use App\Http\Controllers\Api\PlayerProfileController;
 use App\Http\Controllers\Api\PlayerRosterRequestController;
@@ -114,6 +116,8 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value.','
     Route::middleware('league.access')->prefix('/leagues/{league}')->group(function (): void {
         Route::get('/dashboard/summary', [DashboardController::class, 'leagueSummary']);
         Route::get('/limits', [LeagueController::class, 'limits']);
+        // Solo lectura para el encargado; asignar, cambiar y quitar son del superadmin (grupo de abajo).
+        Route::get('/plans', [LeaguePlanController::class, 'index']);
 
         Route::get('/referees', [RefereeController::class, 'index']);
         Route::post('/referees', [RefereeController::class, 'store']);
@@ -266,4 +270,19 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value])->
     Route::put('/leagues/{id}', [LeagueController::class, 'update']);
     Route::patch('/leagues/{id}/status', [LeagueController::class, 'updateStatus']);
     Route::delete('/leagues/{id}', [LeagueController::class, 'destroy']);
+
+    // Planes de una liga; el de otra liga responde 404.
+    Route::scopeBindings()->prefix('/leagues/{league}/plans')->whereNumber(['league', 'leaguePlan'])->group(function (): void {
+        Route::post('/', [LeaguePlanController::class, 'store']);
+        Route::put('/{leaguePlan}', [LeaguePlanController::class, 'update']);
+        Route::delete('/{leaguePlan}', [LeaguePlanController::class, 'destroy']);
+    });
+
+    // Catálogo de planes: sin DELETE, solo se desactivan.
+    Route::get('/plans', [PlanController::class, 'index']);
+    Route::post('/plans', [PlanController::class, 'store']);
+    Route::get('/plans/{plan}', [PlanController::class, 'show'])->whereNumber('plan');
+    Route::put('/plans/{plan}', [PlanController::class, 'update'])->whereNumber('plan');
+    Route::patch('/plans/{plan}/status', [PlanController::class, 'updateStatus'])->whereNumber('plan');
+    Route::post('/plans/{plan}/duplicate', [PlanController::class, 'duplicate'])->whereNumber('plan');
 });
