@@ -11,6 +11,7 @@ use App\Core\Enum\TournamentGender;
 use App\Core\Enum\TournamentGroupType;
 use App\Core\Enum\TournamentStatus;
 use App\Models\League;
+use App\Models\LeaguePlan;
 use App\Models\Tournament;
 use App\Models\TournamentGroup;
 use Illuminate\Database\Eloquent\Builder;
@@ -153,6 +154,20 @@ class TournamentRepository extends BaseRepository implements TournamentRepositor
     public function updateStatus(Tournament $tournament, TournamentStatus $status): Tournament
     {
         $tournament->forceFill(['status' => $status]);
+        $tournament->saveOrFail();
+
+        return $tournament;
+    }
+
+    public function activateWithPlan(Tournament $tournament, LeaguePlan $leaguePlan): Tournament
+    {
+        $tournament->forceFill([
+            'status' => TournamentStatus::IN_PROGRESS,
+            'league_plan_id' => $leaguePlan->id,
+            'plan_name' => $leaguePlan->plan_name,
+            'max_teams' => $leaguePlan->max_teams,
+            'monthly_price' => $leaguePlan->monthly_price,
+        ]);
         $tournament->saveOrFail();
 
         return $tournament;

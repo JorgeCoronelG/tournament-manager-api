@@ -25,10 +25,12 @@ interface LeagueServiceInterface extends BaseServiceInterface
     public function paginate(ListQuery $query, ?int $adminUserId, ?string $search, ?LeagueStatus $status = null): LengthAwarePaginator;
 
     /**
-     * Límites de la liga (null = sin límite) y su uso actual: torneos activos y, de cada torneo en planeación, en
-     * curso o en liguilla, sus inscripciones activas.
+     * Resumen de los planes de la liga y su uso actual: cada plan con sus lugares ocupados y disponibles, los totales,
+     * los torneos activos (con o sin plan) y, de cada torneo en planeación, en curso o en liguilla, sus inscripciones
+     * activas. Cambio de forma: `plans` y `totals` reemplazan a `max_active_tournaments` y `max_teams_per_tournament`.
+     * Los torneos activos sin plan cuentan en `usage.active_tournaments` pero no en `totals.occupied_total`.
      *
-     * @return array{max_active_tournaments: int|null, max_teams_per_tournament: int|null, usage: array{active_tournaments: int, tournaments: list<array{id: int, name: string, status: string, active_registrations: int}>}}
+     * @return array{plans: list<array{id: int, plan_name: string, max_teams: int, monthly_price: float, quantity: int, occupied: int, available: int}>, totals: array{quantity_total: int, occupied_total: int, available_total: int}, usage: array{active_tournaments: int, tournaments: list<array{id: int, name: string, status: string, active_registrations: int}>}}
      */
     public function limits(League $league): array;
 

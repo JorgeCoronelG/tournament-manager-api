@@ -23,7 +23,7 @@ class PlayoffStageTest extends TestCase
         $url = "/api/leagues/{$league->id}/tournaments/{$tournament->id}/status";
 
         $this->patchJson($url, ['status' => 'playoffs'], $header)->assertStatus(422);
-        $this->patchJson($url, ['status' => 'in_progress'], $header)->assertOk();
+        $this->patchJson($url, $this->activation($tournament), $header)->assertOk();
         $this->patchJson($url, ['status' => 'planning'], $header)->assertStatus(422);
         $this->patchJson($url, ['status' => 'playoffs'], $header)->assertStatus(422)
             ->assertJsonPath('error', Message::TOURNAMENT_TO_PLAYOFFS_USE_CLOSE);
@@ -43,7 +43,7 @@ class PlayoffStageTest extends TestCase
             ->assertJsonPath('error', Message::TOURNAMENT_FINISH_HAS_PLAYOFFS);
 
         $tournament->forceFill(['status' => TournamentStatus::PLAYOFFS])->save();
-        $this->patchJson($url, ['status' => 'in_progress'], $header)->assertStatus(422);
+        $this->patchJson($url, $this->activation($tournament), $header)->assertStatus(422);
         $this->patchJson($url, ['status' => 'finished'], $header)->assertOk();
     }
 
@@ -219,7 +219,7 @@ class PlayoffStageTest extends TestCase
         [$league, $tournament, $header] = $this->tournamentWithAdminHeader();
         $this->teamsIn($tournament, $tournament->groups()->firstOrFail(), 2);
 
-        $this->patchJson("/api/leagues/{$league->id}/tournaments/{$tournament->id}/status", ['status' => 'in_progress'], $header)->assertOk();
+        $this->patchJson("/api/leagues/{$league->id}/tournaments/{$tournament->id}/status", $this->activation($tournament), $header)->assertOk();
     }
 
     /**

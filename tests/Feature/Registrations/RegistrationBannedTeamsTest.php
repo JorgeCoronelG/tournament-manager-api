@@ -52,13 +52,13 @@ class RegistrationBannedTeamsTest extends TestCase
         $this->enroll($tournament, TeamStatus::BANNED);
         $url = "/api/leagues/{$league->id}/tournaments/{$tournament->id}/status";
 
-        $this->patchJson($url, ['status' => 'in_progress'], $header)
+        $this->patchJson($url, $this->activation($tournament), $header)
             ->assertStatus(422)
             ->assertJsonPath('error', 'El torneo necesita al menos 2 equipos inscritos y no vetados para iniciar.');
 
         $this->enroll($tournament);
 
-        $this->patchJson($url, ['status' => 'in_progress'], $header)->assertOk();
+        $this->patchJson($url, $this->activation($tournament), $header)->assertOk();
     }
 
     public function test_banning_removes_the_planning_registration_and_reactivating_does_not_restore_it(): void

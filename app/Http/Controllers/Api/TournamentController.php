@@ -90,7 +90,7 @@ class TournamentController extends BaseApiController
     {
         $status = TournamentStatus::from($request->string('status')->toString());
 
-        return $this->showOne(new TournamentResource($this->tournamentService->changeStatus($tournament, $status)));
+        return $this->showOne(new TournamentResource($this->tournamentService->changeStatus($tournament, $status, $request->leaguePlanId())));
     }
 
     public function destroy(League $league, Tournament $tournament): Response

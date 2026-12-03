@@ -26,13 +26,13 @@ class StartTournamentGroupsTest extends TestCase
         $this->makeGroup($tournament, 'Grupo B');
         $this->teamsIn($tournament, $tournament->groups()->where('name', 'Grupo B')->firstOrFail(), 1);
 
-        $this->patchJson($this->statusUrl($tournament), ['status' => 'in_progress'], $header)
+        $this->patchJson($this->statusUrl($tournament), $this->activation($tournament), $header)
             ->assertStatus(422)->assertJsonPath('error', 'El grupo Grupo B necesita al menos 2 equipos.');
         $this->assertSame(TournamentStatus::PLANNING, $tournament->fresh()->status);
 
         $this->teamsIn($tournament, $tournament->groups()->where('name', 'Grupo B')->firstOrFail(), 1);
 
-        $this->patchJson($this->statusUrl($tournament), ['status' => 'in_progress'], $header)->assertOk();
+        $this->patchJson($this->statusUrl($tournament), $this->activation($tournament), $header)->assertOk();
     }
 
     public function test_an_empty_extra_group_blocks_the_start(): void
@@ -41,7 +41,7 @@ class StartTournamentGroupsTest extends TestCase
         $this->teamsIn($tournament, $tournament->groups()->firstOrFail(), 2);
         $this->makeGroup($tournament, 'Vacío');
 
-        $this->patchJson($this->statusUrl($tournament), ['status' => 'in_progress'], $header)
+        $this->patchJson($this->statusUrl($tournament), $this->activation($tournament), $header)
             ->assertStatus(422)->assertJsonPath('error', Message::getMessageGroupNeedsTeams('Vacío'));
     }
 
@@ -56,13 +56,13 @@ class StartTournamentGroupsTest extends TestCase
             'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $this->patchJson($this->statusUrl($tournament), ['status' => 'in_progress'], $header)
+        $this->patchJson($this->statusUrl($tournament), $this->activation($tournament), $header)
             ->assertStatus(422)
             ->assertJsonPath('error', 'La liguilla Liguilla pide hasta la posición 4 del grupo Fase regular, que solo tiene 3 equipos.');
 
         $this->teamsIn($tournament, $group, 1);
 
-        $this->patchJson($this->statusUrl($tournament), ['status' => 'in_progress'], $header)->assertOk();
+        $this->patchJson($this->statusUrl($tournament), $this->activation($tournament), $header)->assertOk();
     }
 
     public function test_starts_normally_without_playoffs(): void
@@ -70,7 +70,7 @@ class StartTournamentGroupsTest extends TestCase
         [, $tournament, $header] = $this->tournamentWithAdminHeader();
         $this->teamsIn($tournament, $tournament->groups()->firstOrFail(), 2);
 
-        $this->patchJson($this->statusUrl($tournament), ['status' => 'in_progress'], $header)
+        $this->patchJson($this->statusUrl($tournament), $this->activation($tournament), $header)
             ->assertOk()->assertJsonPath('status', 'in_progress');
     }
 }
