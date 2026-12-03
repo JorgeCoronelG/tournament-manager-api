@@ -38,6 +38,7 @@ class ServiceLogicServiceProvider extends ServiceProvider
         'TeamBanServiceInterface' => 'TeamBanService',
         'DashboardServiceInterface' => 'DashboardService',
         'PlanServiceInterface' => 'PlanService',
+        'LeaguePlanServiceInterface' => 'LeaguePlanService',
         'LogoProcessorInterface' => 'LogoImageProcessor',
     ];
 

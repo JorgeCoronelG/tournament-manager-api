@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\PlanFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Plan extends Model
 {
@@ -41,12 +42,29 @@ class Plan extends Model
     ];
 
     /**
-     * Un plan está en uso cuando algún cupo de liga lo referencia; entonces su tope y su precio quedan fijos.
-     *
-     * Fase 2: la tabla de cupos aún no existe. Este es el único método que hay que completar para consultarla.
+     * Un plan está en uso cuando algún plan de una liga no eliminada lo referencia; entonces su tope y su precio
+     * quedan fijos. Los listados lo precargan con withExists('leaguePlansInUse') para no consultar por fila.
      */
     public function isInUse(): bool
     {
-        return false;
+        return (bool) ($this->getAttributes()['league_plans_in_use_exists'] ?? $this->leaguePlansInUse()->exists());
+    }
+
+    /**
+     * @return HasMany<LeaguePlan, $this>
+     */
+    public function leaguePlans(): HasMany
+    {
+        return $this->hasMany(LeaguePlan::class);
+    }
+
+    /**
+     * Planes de liga que cuentan para el uso: los de ligas eliminadas se conservan como historial, pero no bloquean.
+     *
+     * @return HasMany<LeaguePlan, $this>
+     */
+    public function leaguePlansInUse(): HasMany
+    {
+        return $this->leaguePlans()->whereHas('league');
     }
 }

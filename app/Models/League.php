@@ -98,4 +98,14 @@ class League extends Model
     {
         return $this->hasMany(LeagueReferee::class);
     }
+
+    /**
+     * Planes asignados a la liga. El binding con alcance de {leaguePlan} busca esta relación.
+     *
+     * @return HasMany<LeaguePlan, $this>
+     */
+    public function leaguePlans(): HasMany
+    {
+        return $this->hasMany(LeaguePlan::class);
+    }
 }

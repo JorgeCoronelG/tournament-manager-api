@@ -22,6 +22,7 @@ class PlanRepository extends BaseRepository implements PlanRepositoryInterface
     public function paginateCatalog(ListQuery $query, ?string $search, ?bool $isActive): LengthAwarePaginator
     {
         return $this->entity->newQuery()
+            ->withExists('leaguePlansInUse')
             ->when($search !== null, fn (Builder $builder) => $builder->where('name', 'LIKE', "%{$search}%"))
             ->when($isActive !== null, fn (Builder $builder) => $builder->where('is_active', $isActive))
             ->orderBy('max_teams')

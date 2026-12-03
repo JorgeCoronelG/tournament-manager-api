@@ -108,6 +108,12 @@ class Message
 
     public const PLAN_NAME_TAKEN = 'Ya existe un plan con ese nombre.';
 
+    public const PLAN_INACTIVE_NOT_ASSIGNABLE = 'El plan está inactivo y no se puede asignar.';
+
+    public const LEAGUE_PLAN_QUANTITY_BELOW_OCCUPIED = 'La cantidad no puede ser menor a los torneos que ya usan este plan.';
+
+    public const LEAGUE_PLAN_IN_USE = 'No se puede quitar un plan que está en uso por un torneo.';
+
     public const PLAN_IN_USE_LOCKED = 'Este plan ya está en uso. Para cambiar el tope o el precio, duplícalo como plan nuevo.';
 
     public const TOURNAMENT_SPORT_LOCKED = 'No se puede cambiar el deporte de un torneo con equipos inscritos.';

@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FieldController;
 use App\Http\Controllers\Api\GroupController;
 use App\Http\Controllers\Api\LeagueController;
+use App\Http\Controllers\Api\LeaguePlanController;
 use App\Http\Controllers\Api\MatchController;
 use App\Http\Controllers\Api\MatchScheduleController;
 use App\Http\Controllers\Api\MyLeagueController;
@@ -212,6 +213,14 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value])->
     Route::put('/leagues/{id}', [LeagueController::class, 'update']);
     Route::patch('/leagues/{id}/status', [LeagueController::class, 'updateStatus']);
     Route::delete('/leagues/{id}', [LeagueController::class, 'destroy']);
+
+    // Planes de una liga; el de otra liga responde 404.
+    Route::scopeBindings()->prefix('/leagues/{league}/plans')->whereNumber(['league', 'leaguePlan'])->group(function (): void {
+        Route::get('/', [LeaguePlanController::class, 'index']);
+        Route::post('/', [LeaguePlanController::class, 'store']);
+        Route::put('/{leaguePlan}', [LeaguePlanController::class, 'update']);
+        Route::delete('/{leaguePlan}', [LeaguePlanController::class, 'destroy']);
+    });
 
     // Catálogo de planes: sin DELETE, solo se desactivan.
     Route::get('/plans', [PlanController::class, 'index']);
