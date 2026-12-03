@@ -133,6 +133,8 @@ class DevelopmentSeeder extends Seeder
         $this->seedRoleTestUsers($leagues);
         $this->seedDemoLeagues();
         $this->seedInactiveLeague();
+        $this->seedMobileRosterTestData($leagues);
+        $this->seedRefereeTestMatches($leagues);
         $this->seedLeaguePlans();
     }
 
@@ -180,8 +182,6 @@ class DevelopmentSeeder extends Seeder
                 }
             }
         }
-        $this->seedMobileRosterTestData($leagues);
-        $this->seedRefereeTestMatches($leagues);
     }
 
     /**
