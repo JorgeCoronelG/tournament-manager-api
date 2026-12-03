@@ -85,6 +85,42 @@ class TournamentStatusAndDeleteTest extends TestCase
             ->assertOk()->assertJsonPath('status', 'in_progress');
     }
 
+    public function test_cannot_start_with_a_past_start_date_whatever_the_role(): void
+    {
+        [$league, $header] = $this->leagueWithAdminHeader();
+        $tournament = Tournament::factory()->create(['league_id' => $league->id, 'start_date' => '2026-10-25']);
+        Registration::factory()->count(2)->create(['tournament_id' => $tournament->id]);
+        $url = "/api/leagues/{$league->id}/tournaments/{$tournament->id}/status";
+
+        foreach ([$header, $this->otherUserHeader((string) Role::SUPERADMIN->value)] as $auth) {
+            $this->app['auth']->forgetGuards();
+            $this->patchJson($url, ['status' => 'in_progress'], $auth)
+                ->assertStatus(422)->assertJsonPath('error', Message::TOURNAMENT_START_DATE_PASSED);
+        }
+        $this->assertSame(TournamentStatus::PLANNING, $tournament->fresh()->status);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function startableDates(): array
+    {
+        return ['today' => ['2026-10-26'], 'future' => ['2026-11-15']];
+    }
+
+    /**
+     * @dataProvider startableDates
+     */
+    public function test_starts_with_a_start_date_of_today_or_later(string $startDate): void
+    {
+        [$league, $header] = $this->leagueWithAdminHeader();
+        $tournament = Tournament::factory()->create(['league_id' => $league->id, 'start_date' => $startDate]);
+        Registration::factory()->count(2)->create(['tournament_id' => $tournament->id]);
+
+        $this->patchJson("/api/leagues/{$league->id}/tournaments/{$tournament->id}/status", ['status' => 'in_progress'], $header)
+            ->assertOk()->assertJsonPath('status', 'in_progress');
+    }
+
     /**
      * @return array<string, array{0: string, 1: string}>
      */
