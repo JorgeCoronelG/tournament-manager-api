@@ -40,6 +40,12 @@ class ServiceLogicServiceProvider extends ServiceProvider
         'PlanServiceInterface' => 'PlanService',
         'LeaguePlanServiceInterface' => 'LeaguePlanService',
         'LogoProcessorInterface' => 'LogoImageProcessor',
+        'PhotoProcessorInterface' => 'PhotoImageProcessor',
+        'SignupServiceInterface' => 'SignupService',
+        'FeedServiceInterface' => 'FeedService',
+        'PlayerProfileServiceInterface' => 'PlayerProfileService',
+        'ManagerTeamSummaryServiceInterface' => 'ManagerTeamSummaryService',
+        'RefereeMatchServiceInterface' => 'RefereeMatchService',
     ];
 
     /**
