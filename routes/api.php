@@ -4,6 +4,7 @@ use App\Core\Enum\Role as RoleEnum;
 use App\Http\Controllers\Api\AgendaController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\DiscountController;
 use App\Http\Controllers\Api\FeedController;
 use App\Http\Controllers\Api\FieldController;
 use App\Http\Controllers\Api\GroupController;
@@ -285,4 +286,12 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value])->
     Route::put('/plans/{plan}', [PlanController::class, 'update'])->whereNumber('plan');
     Route::patch('/plans/{plan}/status', [PlanController::class, 'updateStatus'])->whereNumber('plan');
     Route::post('/plans/{plan}/duplicate', [PlanController::class, 'duplicate'])->whereNumber('plan');
+
+    // Catálogo de descuentos: sin DELETE, solo se desactivan.
+    Route::get('/discounts', [DiscountController::class, 'index']);
+    Route::post('/discounts', [DiscountController::class, 'store']);
+    Route::get('/discounts/{discount}', [DiscountController::class, 'show'])->whereNumber('discount');
+    Route::put('/discounts/{discount}', [DiscountController::class, 'update'])->whereNumber('discount');
+    Route::patch('/discounts/{discount}/status', [DiscountController::class, 'updateStatus'])->whereNumber('discount');
+    Route::post('/discounts/{discount}/duplicate', [DiscountController::class, 'duplicate'])->whereNumber('discount');
 });

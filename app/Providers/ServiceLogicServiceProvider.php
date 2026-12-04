@@ -39,6 +39,7 @@ class ServiceLogicServiceProvider extends ServiceProvider
         'DashboardServiceInterface' => 'DashboardService',
         'PlanServiceInterface' => 'PlanService',
         'LeaguePlanServiceInterface' => 'LeaguePlanService',
+        'DiscountServiceInterface' => 'DiscountService',
         'LogoProcessorInterface' => 'LogoImageProcessor',
         'PhotoProcessorInterface' => 'PhotoImageProcessor',
         'SignupServiceInterface' => 'SignupService',

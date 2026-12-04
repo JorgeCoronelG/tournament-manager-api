@@ -41,6 +41,10 @@ class TournamentResource extends JsonResource
             'plan_name' => $this->resource->plan_name,
             'max_teams' => $this->resource->max_teams,
             'monthly_price' => $this->resource->monthly_price,
+            'discount_name' => $this->resource->discount_name,
+            'discount_percentage' => $this->resource->discount_percentage,
+            'discount_duration_type' => $this->resource->discount_duration_type,
+            'discount_duration_months' => $this->resource->discount_duration_months,
             'created_at' => $this->resource->created_at,
         ];
     }

@@ -126,6 +126,14 @@ class Message
 
     public const PLAN_IN_USE_LOCKED = 'Este plan ya está en uso. Para cambiar el tope o el precio, duplícalo como plan nuevo.';
 
+    public const DISCOUNT_NAME_TAKEN = 'Ya existe un descuento con ese nombre.';
+
+    public const DISCOUNT_MONTHS_NOT_ALLOWED = 'Un descuento por todo el torneo no lleva meses de duración.';
+
+    public const DISCOUNT_IN_USE_LOCKED = 'Este descuento ya está en uso. Para cambiar el porcentaje o la duración, duplícalo como descuento nuevo.';
+
+    public const DISCOUNT_INACTIVE_NOT_ASSIGNABLE = 'El descuento está inactivo y no se puede asignar.';
+
     public const TOURNAMENT_SPORT_LOCKED = 'No se puede cambiar el deporte de un torneo con equipos inscritos.';
 
     public const TEAM_SPORT_LOCKED = 'No se puede cambiar el deporte de un equipo con inscripciones activas.';

@@ -23,6 +23,8 @@ class PlanResource extends JsonResource
             'monthly_price' => $this->resource->monthly_price,
             'is_active' => $this->resource->is_active,
             'in_use' => $this->resource->isInUse(),
+            'leagues_count' => $this->resource->leaguesCount(),
+            'tournaments_count' => $this->resource->tournamentsCount(),
             'created_at' => $this->resource->created_at,
         ];
     }

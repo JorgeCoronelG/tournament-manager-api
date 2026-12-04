@@ -159,14 +159,20 @@ class TournamentRepository extends BaseRepository implements TournamentRepositor
         return $tournament;
     }
 
-    public function activateWithPlan(Tournament $tournament, LeaguePlan $leaguePlan): Tournament
+    public function activateWithPlan(Tournament $tournament, LeaguePlan $leaguePlan, bool $withDiscount = false): Tournament
     {
         $tournament->forceFill([
             'status' => TournamentStatus::IN_PROGRESS,
             'league_plan_id' => $leaguePlan->id,
+            'plan_id' => $leaguePlan->plan_id,
             'plan_name' => $leaguePlan->plan_name,
             'max_teams' => $leaguePlan->max_teams,
             'monthly_price' => $leaguePlan->monthly_price,
+            'discount_id' => $withDiscount ? $leaguePlan->discount_id : null,
+            'discount_name' => $withDiscount ? $leaguePlan->discount_name : null,
+            'discount_percentage' => $withDiscount ? $leaguePlan->discount_percentage : null,
+            'discount_duration_type' => $withDiscount ? $leaguePlan->discount_duration_type : null,
+            'discount_duration_months' => $withDiscount ? $leaguePlan->discount_duration_months : null,
         ]);
         $tournament->saveOrFail();
 

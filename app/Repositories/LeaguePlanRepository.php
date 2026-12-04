@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Contracts\Repositories\LeaguePlanRepositoryInterface;
 use App\Core\BaseRepository;
+use App\Models\Discount;
 use App\Models\League;
 use App\Models\LeaguePlan;
 use Illuminate\Database\Eloquent\Collection;
@@ -43,6 +44,30 @@ class LeaguePlanRepository extends BaseRepository implements LeaguePlanRepositor
         $leaguePlan->saveOrFail();
 
         return $leaguePlan;
+    }
+
+    public function applyDiscount(LeaguePlan $leaguePlan, ?Discount $discount): LeaguePlan
+    {
+        $leaguePlan->forceFill([
+            'discount_id' => $discount?->id,
+            'discount_name' => $discount?->name,
+            'discount_percentage' => $discount?->percentage,
+            'discount_duration_type' => $discount?->duration_type,
+            'discount_duration_months' => $discount?->duration_months,
+            'discount_uses' => 0,
+        ]);
+        $leaguePlan->saveOrFail();
+
+        return $leaguePlan;
+    }
+
+    public function consumeDiscount(LeaguePlan $leaguePlan): bool
+    {
+        return $this->entity->newQuery()
+            ->whereKey($leaguePlan->id)
+            ->whereNotNull('discount_name')
+            ->whereColumn('discount_uses', '<', 'quantity')
+            ->increment('discount_uses') === 1;
     }
 
     public function deleteModel(LeaguePlan $leaguePlan): void

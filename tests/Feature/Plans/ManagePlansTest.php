@@ -3,9 +3,14 @@
 namespace Tests\Feature\Plans;
 
 use App\Core\Enum\Message;
+use App\Core\Enum\TournamentStatus;
+use App\Models\League;
+use App\Models\LeaguePlan;
 use App\Models\Plan;
+use App\Models\Tournament;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\Feature\Leagues\InteractsWithLeagues;
 use Tests\TestCase;
@@ -137,6 +142,75 @@ class ManagePlansTest extends TestCase
 
         $this->putJson($url, ['name' => 'Renombrado', 'max_teams' => 16, 'monthly_price' => 399.00], $this->header)
             ->assertOk()->assertJsonPath('name', 'Renombrado')->assertJsonPath('in_use', true);
+    }
+
+    private function tournamentWith(Plan $plan, TournamentStatus $status): void
+    {
+        Tournament::factory()->status($status)->create()->forceFill(['plan_id' => $plan->id])->save();
+    }
+
+    public function test_counts_distinct_leagues_and_activated_tournaments(): void
+    {
+        $plan = Plan::factory()->create(['name' => 'Alfa', 'max_teams' => 8]);
+        Plan::factory()->create(['name' => 'Beta', 'max_teams' => 16]);
+        $league = League::factory()->create();
+        // Dos asignaciones iguales en la misma liga cuentan una vez.
+        $twice = LeaguePlan::factory()->count(2)->create(['league_id' => $league->id, 'plan_id' => $plan->id]);
+        $other = LeaguePlan::factory()->create(['plan_id' => $plan->id]);
+
+        foreach ([TournamentStatus::IN_PROGRESS, TournamentStatus::PLAYOFFS, TournamentStatus::FINISHED] as $status) {
+            $this->tournamentWith($plan, $status);
+        }
+        Tournament::factory()->create();
+
+        $this->getJson('/api/plans', $this->header)->assertOk()
+            ->assertJsonPath('data.0.leagues_count', 2)->assertJsonPath('data.0.tournaments_count', 3)
+            ->assertJsonPath('data.1.leagues_count', 0)->assertJsonPath('data.1.tournaments_count', 0)
+            ->assertJsonPath('data.1.in_use', false);
+        $this->getJson("/api/plans/{$plan->id}", $this->header)->assertOk()
+            ->assertJsonPath('leagues_count', 2)->assertJsonPath('tournaments_count', 3)->assertJsonPath('in_use', true);
+
+        $twice->push($other)->each(fn (LeaguePlan $leaguePlan) => $leaguePlan->delete());
+
+        $this->getJson('/api/plans', $this->header)->assertOk()
+            ->assertJsonPath('data.0.leagues_count', 0)->assertJsonPath('data.0.tournaments_count', 3)
+            ->assertJsonPath('data.0.in_use', true);
+    }
+
+    public function test_a_plan_a_tournament_used_stays_locked_without_leagues(): void
+    {
+        $plan = Plan::factory()->create(['max_teams' => 16, 'monthly_price' => 399]);
+        $url = "/api/plans/{$plan->id}";
+        $this->getJson($url, $this->header)->assertOk()->assertJsonPath('in_use', false);
+        $this->tournamentWith($plan, TournamentStatus::FINISHED);
+
+        foreach ([['max_teams' => 24], ['monthly_price' => 400]] as $change) {
+            $this->putJson($url, ['name' => 'Otro'] + $change, $this->header)
+                ->assertUnprocessable()->assertJsonPath('error', Message::PLAN_IN_USE_LOCKED);
+        }
+
+        $this->putJson($url, ['name' => 'Renombrado'], $this->header)->assertOk()
+            ->assertJsonPath('name', 'Renombrado')->assertJsonPath('in_use', true)
+            ->assertJsonPath('leagues_count', 0)->assertJsonPath('tournaments_count', 1);
+    }
+
+    public function test_the_list_does_not_query_per_plan(): void
+    {
+        $queries = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->getJson('/api/plans', $this->header)->assertOk();
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+        Plan::factory()->create();
+        // La primera petición carga el usuario; las siguientes lo reutilizan.
+        $queries();
+        $withOne = $queries();
+        Plan::factory()->count(4)->create();
+
+        $this->assertSame($withOne, $queries());
     }
 
     public function test_activates_and_deactivates_idempotently(): void

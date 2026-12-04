@@ -93,6 +93,7 @@ interface TournamentRepositoryInterface extends BaseRepositoryInterface
 
     /**
      * Cambia a en curso guardando el plan de la liga y la copia de su nombre, tope y precio.
+     * Con `$withDiscount` copia también el descuento del plan al torneo.
      */
-    public function activateWithPlan(Tournament $tournament, LeaguePlan $leaguePlan): Tournament;
+    public function activateWithPlan(Tournament $tournament, LeaguePlan $leaguePlan, bool $withDiscount = false): Tournament;
 }

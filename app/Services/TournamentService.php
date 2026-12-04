@@ -201,7 +201,10 @@ class TournamentService extends BaseService implements TournamentServiceInterfac
                 throw new CustomErrorException(Message::getMessagePlanTeamsExceeded($teams, $leaguePlan->max_teams), $unprocessable);
             }
 
-            return $this->tournamentRepository->activateWithPlan($tournament, $leaguePlan);
+            // El uso se toma en la misma transacción: si la activación falla, no se consume.
+            $withDiscount = $this->leaguePlanRepository->consumeDiscount($leaguePlan);
+
+            return $this->tournamentRepository->activateWithPlan($tournament, $leaguePlan, $withDiscount);
         });
     }
 

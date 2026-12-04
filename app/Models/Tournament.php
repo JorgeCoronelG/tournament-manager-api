@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Core\Enum\DiscountDuration;
 use App\Core\Enum\Sport;
 use App\Core\Enum\TournamentGender;
 use App\Core\Enum\TournamentStatus;
@@ -84,8 +85,13 @@ class Tournament extends Model
         'tiebreakers' => 'array',
         'walkover_goals' => 'integer',
         'league_plan_id' => 'integer',
+        'plan_id' => 'integer',
         'max_teams' => 'integer',
         'monthly_price' => 'float',
+        'discount_id' => 'integer',
+        'discount_percentage' => 'float',
+        'discount_duration_type' => DiscountDuration::class,
+        'discount_duration_months' => 'integer',
     ];
 
     /**

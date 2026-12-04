@@ -9,6 +9,7 @@ use App\Contracts\Services\PlayoffScheduleServiceInterface;
 use App\Contracts\Services\PlayoffServiceInterface;
 use App\Contracts\Services\RegistrationChangeServiceInterface;
 use App\Contracts\Services\ScheduleGeneratorServiceInterface;
+use App\Core\Enum\DiscountDuration;
 use App\Core\Enum\FieldStatus;
 use App\Core\Enum\LeagueRefereeStatus;
 use App\Core\Enum\LeagueStatus;
@@ -21,6 +22,7 @@ use App\Core\Enum\TeamStatus;
 use App\Core\Enum\TournamentGender;
 use App\Core\Enum\TournamentGroupType;
 use App\Core\Enum\TournamentStatus;
+use App\Models\Discount;
 use App\Models\Field;
 use App\Models\GameMatch;
 use App\Models\League;
@@ -116,6 +118,7 @@ class DevelopmentSeeder extends Seeder
     {
         $this->seedSuperAdmin();
         $this->call(PlansSeeder::class);
+        $this->seedDiscounts();
 
         $leagues = $this->seedLeagues();
         $this->seedTournaments($leagues);
@@ -136,6 +139,25 @@ class DevelopmentSeeder extends Seeder
         $this->seedMobileRosterTestData($leagues);
         $this->seedRefereeTestMatches($leagues);
         $this->seedLeaguePlans();
+    }
+
+    /**
+     * Descuentos de ejemplo, solo para desarrollo: en producción los crea el superadministrador desde el panel.
+     */
+    private function seedDiscounts(): void
+    {
+        $discounts = [
+            ['Primer torneo 50%', 50, DiscountDuration::MONTHS, 1],
+            ['Primer torneo 20%', 20, DiscountDuration::WHOLE_TOURNAMENT, null],
+            ['Piloto gratis', 100, DiscountDuration::WHOLE_TOURNAMENT, null],
+        ];
+
+        foreach ($discounts as [$name, $percentage, $type, $months]) {
+            Discount::query()->firstOrCreate(
+                ['name' => $name],
+                ['percentage' => $percentage, 'duration_type' => $type, 'duration_months' => $months]
+            );
+        }
     }
 
     /**
