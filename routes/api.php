@@ -3,6 +3,7 @@
 use App\Core\Enum\Role as RoleEnum;
 use App\Http\Controllers\Api\AgendaController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BillingController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DiscountController;
 use App\Http\Controllers\Api\FeedController;
@@ -294,4 +295,11 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value])->
     Route::put('/discounts/{discount}', [DiscountController::class, 'update'])->whereNumber('discount');
     Route::patch('/discounts/{discount}/status', [DiscountController::class, 'updateStatus'])->whereNumber('discount');
     Route::post('/discounts/{discount}/duplicate', [DiscountController::class, 'duplicate'])->whereNumber('discount');
+
+    // Facturación informativa: se calcula al consultar, no cobra ni guarda nada.
+    Route::get('/billing', [BillingController::class, 'index']);
+    Route::get('/billing/leagues', [BillingController::class, 'leagues']);
+    Route::get('/billing/tournaments', [BillingController::class, 'tournaments']);
+    Route::get('/billing/upcoming', [BillingController::class, 'upcoming']);
+    Route::get('/tournaments/{tournament}/billing', [BillingController::class, 'show'])->whereNumber('tournament');
 });

@@ -2,8 +2,10 @@
 
 namespace Database\Seeders;
 
+use App\Contracts\Repositories\LeaguePlanRepositoryInterface;
 use App\Contracts\Repositories\ScheduleRepositoryInterface;
 use App\Contracts\Repositories\TournamentRepositoryInterface;
+use App\Contracts\Services\BillingPeriodSyncServiceInterface;
 use App\Contracts\Services\MatchServiceInterface;
 use App\Contracts\Services\PlayoffScheduleServiceInterface;
 use App\Contracts\Services\PlayoffServiceInterface;
@@ -14,6 +16,7 @@ use App\Core\Enum\FieldStatus;
 use App\Core\Enum\LeagueRefereeStatus;
 use App\Core\Enum\LeagueStatus;
 use App\Core\Enum\MatchStatus;
+use App\Core\Enum\PaymentStatus;
 use App\Core\Enum\PlayerGender;
 use App\Core\Enum\RegistrationStatus;
 use App\Core\Enum\Role as RoleEnum;
@@ -49,6 +52,16 @@ use RuntimeException;
 
 class DevelopmentSeeder extends Seeder
 {
+    private const INACTIVE_LEAGUE = 'Liga Inactiva';
+
+    /** Ligas de facturación; el índice distingue a su administrador. */
+    private const BILLING_LEAGUES = [1 => 'Liga Facturación', 2 => 'Liga Facturación Norte', 3 => 'Liga Facturación Sur'];
+
+    /** Descuento y torneo para ver el descuento en los próximos cobros. */
+    private const WHOLE_DISCOUNT = 'Descuento 20% todo el torneo';
+
+    private const WHOLE_DISCOUNT_TOURNAMENT = 'Torneo con 20% todo el torneo';
+
     private const REFEREES = 10;
 
     private const REFEREES_PER_LEAGUE = 3;
@@ -139,6 +152,8 @@ class DevelopmentSeeder extends Seeder
         $this->seedMobileRosterTestData($leagues);
         $this->seedRefereeTestMatches($leagues);
         $this->seedLeaguePlans();
+        $this->seedBillingScenarios();
+        app(BillingPeriodSyncServiceInterface::class)->syncAll();
     }
 
     /**
@@ -150,6 +165,8 @@ class DevelopmentSeeder extends Seeder
             ['Primer torneo 50%', 50, DiscountDuration::MONTHS, 1],
             ['Primer torneo 20%', 20, DiscountDuration::WHOLE_TOURNAMENT, null],
             ['Piloto gratis', 100, DiscountDuration::WHOLE_TOURNAMENT, null],
+            ['Dos meses 25%', 25, DiscountDuration::MONTHS, 2],
+            [self::WHOLE_DISCOUNT, 20, DiscountDuration::WHOLE_TOURNAMENT, null],
         ];
 
         foreach ($discounts as [$name, $percentage, $type, $months]) {
@@ -207,6 +224,187 @@ class DevelopmentSeeder extends Seeder
     }
 
     /**
+     * Torneos con historial de facturación, con fechas relativas a hoy. Cada uno se crea una sola vez (por nombre en su
+     * liga) y se activa como lo haría el API; después se generan sus periodos y se marcan los pagados.
+     */
+    private function seedBillingScenarios(): void
+    {
+        [$centro, $norte, $sur] = $this->seedBillingLeagues();
+        $today = CarbonImmutable::today();
+        $ago = fn (int $months): CarbonImmutable => $today->subMonthsNoOverflow($months);
+        // El día 31 más reciente de hace al menos tres meses.
+        $month = $today->startOfMonth()->subMonthsNoOverflow(3);
+
+        while ($month->daysInMonth !== 31) {
+            $month = $month->subMonthNoOverflow();
+        }
+
+        $recent = $today->subDays(3)->max($today->startOfMonth());
+
+        // [liga, nombre, inicio, descuento, periodos que quedan pagados (null = todos)]
+        $scenarios = [
+            [$centro, 'Apertura - 5 meses, todo pagado', $ago(5), null, null],
+            [$centro, 'Torneo finalizado', $ago(6), null, null],
+            [$norte, 'Torneo con descuento primer mes', $ago(4), 'Primer torneo 50%', 3],
+            [$norte, 'Torneo descuento 2 meses', $ago(3), 'Dos meses 25%', 2],
+            [$norte, 'Torneo recién iniciado', $recent, null, 0],
+            [$sur, 'Torneo piloto gratis', $ago(3), 'Piloto gratis', 0],
+            [$sur, 'Torneo inicio día 31', $month->setDay(31), null, 2],
+            [$sur, 'Torneo con inicio futuro', $today->addDays(10), null, 0],
+        ];
+
+        foreach ($scenarios as [$league, $name, $start, $discountName]) {
+            if (Tournament::query()->where('league_id', $league->id)->where('name', $name)->exists()) {
+                continue;
+            }
+
+            $this->seedActivatedTournament($league, $name, $start, $discountName);
+        }
+
+        Tournament::query()
+            ->where('league_id', $centro->id)
+            ->where('name', 'Torneo finalizado')
+            ->where('status', TournamentStatus::IN_PROGRESS)
+            ->first()
+            ?->forceFill(['status' => TournamentStatus::FINISHED, 'finished_at' => $ago(1)])
+            ->save();
+
+        $this->seedWholeDiscountTournament($centro, $today->subDays(40));
+
+        app(BillingPeriodSyncServiceInterface::class)->syncAll();
+
+        foreach ($scenarios as [$league, $name, , , $paid]) {
+            $this->markPeriodsAsPaid(Tournament::query()->where('league_id', $league->id)->where('name', $name)->firstOrFail(), $paid);
+        }
+    }
+
+    /**
+     * @return list<League>
+     */
+    private function seedBillingLeagues(): array
+    {
+        $leagues = [];
+
+        foreach (self::BILLING_LEAGUES as $number => $name) {
+            $league = League::query()->where('name', $name)->first();
+
+            if ($league === null) {
+                $email = $number === 1 ? 'liga.facturacion@example.com' : "liga.facturacion{$number}@example.com";
+                $admin = User::query()->where('email', $email)->first()
+                    ?? User::factory()->create(['user_code' => "LIGAFAC{$number}", 'phone' => $this->phone(), 'email' => $email]);
+                $admin->roles()->sync([RoleEnum::LEAGUE_ADMIN->value]);
+                $league = League::factory()->create(['admin_user_id' => $admin->id, 'name' => $name]);
+            }
+
+            $leagues[] = $league;
+        }
+
+        return $leagues;
+    }
+
+    /**
+     * Activa con el plan de la liga que corresponde al descuento, consumiendo un uso como en la activación real.
+     */
+    private function seedActivatedTournament(League $league, string $name, CarbonImmutable $start, ?string $discountName): void
+    {
+        $leaguePlan = $this->seedBillingLeaguePlan($league, $discountName);
+        $tournament = Tournament::factory()->create(['league_id' => $league->id, 'name' => $name, 'start_date' => $start->toDateString()]);
+
+        app(TournamentRepositoryInterface::class)->activateWithPlan(
+            $tournament,
+            $leaguePlan,
+            app(LeaguePlanRepositoryInterface::class)->consumeDiscount($leaguePlan)
+        );
+    }
+
+    /**
+     * Torneo en curso con 20% durante todo el torneo, con su propio plan asignado de un solo lugar.
+     */
+    private function seedWholeDiscountTournament(League $league, CarbonImmutable $start): void
+    {
+        if (Tournament::query()->where('league_id', $league->id)->where('name', self::WHOLE_DISCOUNT_TOURNAMENT)->exists()) {
+            return;
+        }
+
+        $plan = Plan::query()->where('name', 'Hasta 16 equipos')->firstOrFail();
+        $discount = Discount::query()->where('name', self::WHOLE_DISCOUNT)->firstOrFail();
+        $leaguePlans = app(LeaguePlanRepositoryInterface::class);
+
+        $leaguePlan = new LeaguePlan;
+        $leaguePlan->forceFill([
+            'league_id' => $league->id,
+            'plan_id' => $plan->id,
+            'quantity' => 1,
+            'plan_name' => $plan->name,
+            'max_teams' => $plan->max_teams,
+            'monthly_price' => $plan->monthly_price,
+            'created_by' => User::query()->where('email', 'admin@example.com')->value('id'),
+        ])->save();
+        $leaguePlan = $leaguePlans->applyDiscount($leaguePlan, $discount);
+
+        $tournament = Tournament::factory()->create([
+            'league_id' => $league->id,
+            'name' => self::WHOLE_DISCOUNT_TOURNAMENT,
+            'start_date' => $start->toDateString(),
+        ]);
+        app(TournamentRepositoryInterface::class)->activateWithPlan($tournament, $leaguePlan, $leaguePlans->consumeDiscount($leaguePlan));
+        app(BillingPeriodSyncServiceInterface::class)->syncTournament($tournament);
+    }
+
+    /**
+     * Un plan por liga y descuento, con lugares para los torneos de ejemplo y uno libre.
+     */
+    private function seedBillingLeaguePlan(League $league, ?string $discountName): LeaguePlan
+    {
+        $plan = Plan::query()->where('name', 'Hasta 16 equipos')->firstOrFail();
+        $discount = $discountName === null ? null : Discount::query()->where('name', $discountName)->firstOrFail();
+        $existing = LeaguePlan::query()->where('league_id', $league->id)->where('plan_id', $plan->id)->where('discount_id', $discount?->id)->first();
+
+        if ($existing !== null) {
+            // Si se agrega un torneo a un plan ya lleno, se amplía.
+            if ($existing->occupied() >= $existing->quantity) {
+                $existing->forceFill(['quantity' => $existing->quantity + 1])->save();
+            }
+
+            return $existing;
+        }
+
+        $leaguePlan = new LeaguePlan;
+        $leaguePlan->forceFill([
+            'league_id' => $league->id,
+            'plan_id' => $plan->id,
+            'quantity' => $discount === null ? 4 : 2,
+            'plan_name' => $plan->name,
+            'max_teams' => $plan->max_teams,
+            'monthly_price' => $plan->monthly_price,
+            'created_by' => User::query()->where('email', 'admin@example.com')->value('id'),
+        ])->save();
+
+        return $discount === null ? $leaguePlan : app(LeaguePlanRepositoryInterface::class)->applyDiscount($leaguePlan, $discount);
+    }
+
+    /**
+     * Marca como pagados los primeros `$upTo` periodos (null = todos). Los de importe cero se quedan sin cobro.
+     */
+    private function markPeriodsAsPaid(Tournament $tournament, ?int $upTo): void
+    {
+        $adminId = User::query()->where('email', 'admin@example.com')->value('id');
+        $pending = $tournament->billingPeriods()
+            ->where('payment_status', PaymentStatus::PENDING)
+            ->where('amount', '>', 0)
+            ->when($upTo !== null, fn ($query) => $query->where('number', '<=', $upTo))
+            ->get();
+
+        foreach ($pending as $period) {
+            $period->forceFill([
+                'payment_status' => PaymentStatus::PAID,
+                'paid_at' => $period->starts_on->setTime(10, 0),
+                'paid_by' => $adminId,
+            ])->save();
+        }
+    }
+
+    /**
      * Teléfono de 10 dígitos numéricos, único porque la columna tiene índice único.
      */
     private function phone(): string
@@ -231,8 +429,12 @@ class DevelopmentSeeder extends Seeder
      */
     private function seedLeagues(): array
     {
-        // Las ligas demo (ver seedDemoLeagues) son aparte: no cuentan como ligas base.
-        $base = League::query()->where('name', 'not like', self::DEMO_LEAGUE_PREFIX.'%')->with('admin')->orderBy('id');
+        // Las ligas demo, la inactiva y las de facturación son aparte: no cuentan como ligas base.
+        $base = League::query()
+            ->where('name', 'not like', self::DEMO_LEAGUE_PREFIX.'%')
+            ->whereNotIn('name', [self::INACTIVE_LEAGUE, ...array_values(self::BILLING_LEAGUES)])
+            ->with('admin')
+            ->orderBy('id');
 
         if ($base->exists()) {
             return $base->get()->all();
@@ -1160,7 +1362,7 @@ class DevelopmentSeeder extends Seeder
      */
     private function seedInactiveLeague(): void
     {
-        $name = 'Liga Inactiva';
+        $name = self::INACTIVE_LEAGUE;
 
         if (League::query()->where('name', $name)->exists()) {
             return;

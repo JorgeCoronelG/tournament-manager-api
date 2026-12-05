@@ -14,8 +14,11 @@ use App\Models\League;
 use App\Models\LeaguePlan;
 use App\Models\Tournament;
 use App\Models\TournamentGroup;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -177,5 +180,53 @@ class TournamentRepository extends BaseRepository implements TournamentRepositor
         $tournament->saveOrFail();
 
         return $tournament;
+    }
+
+    public function findBillingCandidates(CarbonImmutable $from, CarbonImmutable $to, ?int $leagueId, ?int $tournamentId = null): Collection
+    {
+        return $this->billableQuery($from)
+            // Una liga eliminada conserva lo facturable de sus torneos.
+            ->with(['league' => fn (Relation $league) => $league->withoutGlobalScope(SoftDeletingScope::class)])
+            ->whereDate('start_date', '<=', $to->toDateString())
+            ->when($leagueId !== null, fn (Builder $query) => $query->where('league_id', $leagueId))
+            ->when($tournamentId !== null, fn (Builder $query) => $query->whereKey($tournamentId))
+            ->get();
+    }
+
+    public function findActiveBillable(?int $leagueId, ?int $tournamentId): Collection
+    {
+        return $this->billableQuery(null)
+            ->whereIn('status', [TournamentStatus::IN_PROGRESS, TournamentStatus::PLAYOFFS])
+            ->with(['league' => fn (Relation $league) => $league->withoutGlobalScope(SoftDeletingScope::class)])
+            ->when($leagueId !== null, fn (Builder $query) => $query->where('league_id', $leagueId))
+            ->when($tournamentId !== null, fn (Builder $query) => $query->whereKey($tournamentId))
+            ->get();
+    }
+
+    public function findBillableByLeague(int $leagueId): Collection
+    {
+        return $this->billableQuery(null)
+            ->without('billingPeriods')
+            ->where('league_id', $leagueId)
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get();
+    }
+
+    public function findBillable(): Collection
+    {
+        return $this->billableQuery(null)->get();
+    }
+
+    /**
+     * Torneos facturables con sus periodos guardados; con `$finishedFrom`, los finalizados solo desde esa fecha.
+     *
+     * @return Builder<Tournament>
+     */
+    private function billableQuery(?CarbonImmutable $finishedFrom): Builder
+    {
+        return $this->entity->newQuery()
+            ->with('billingPeriods')
+            ->billable($finishedFrom);
     }
 }

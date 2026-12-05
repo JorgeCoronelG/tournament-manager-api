@@ -266,7 +266,9 @@ class ManageDiscountsTest extends TestCase
         $this->seed(RolesSeeder::class);
         $this->seed(DevelopmentSeeder::class);
 
-        $this->assertDatabaseCount('discounts', 3);
+        $this->assertDatabaseCount('discounts', 5);
+        $this->assertDatabaseHas('discounts', ['name' => 'Descuento 20% todo el torneo', 'percentage' => 20, 'duration_type' => 'whole_tournament', 'duration_months' => null]);
+        $this->assertDatabaseHas('discounts', ['name' => 'Dos meses 25%', 'percentage' => 25, 'duration_type' => 'months', 'duration_months' => 2]);
         $this->assertDatabaseHas('discounts', ['name' => 'Primer torneo 50%', 'percentage' => 50, 'duration_type' => 'months', 'duration_months' => 1]);
         $this->assertDatabaseHas('discounts', ['name' => 'Primer torneo 20%', 'percentage' => 20, 'duration_type' => 'whole_tournament']);
         $this->assertDatabaseHas('discounts', ['name' => 'Piloto gratis', 'percentage' => 100, 'duration_type' => 'whole_tournament']);

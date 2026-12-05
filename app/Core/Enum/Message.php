@@ -134,6 +134,14 @@ class Message
 
     public const DISCOUNT_INACTIVE_NOT_ASSIGNABLE = 'El descuento está inactivo y no se puede asignar.';
 
+    public const BILLING_TOURNAMENT_WITHOUT_PLAN = 'Este torneo todavía no tiene un plan asignado.';
+
+    public const BILLING_FILTER_TOURNAMENT_NOT_BILLABLE = 'El torneo elegido no existe o no es facturable.';
+
+    public const BILLING_FILTER_TOURNAMENT_OTHER_LEAGUE = 'El torneo elegido no pertenece a la liga elegida.';
+
+    public const BILLING_TOURNAMENT_WITHOUT_FINISH_DATE = 'Este torneo no tiene fecha de finalización registrada, así que no se factura.';
+
     public const TOURNAMENT_SPORT_LOCKED = 'No se puede cambiar el deporte de un torneo con equipos inscritos.';
 
     public const TEAM_SPORT_LOCKED = 'No se puede cambiar el deporte de un equipo con inscripciones activas.';

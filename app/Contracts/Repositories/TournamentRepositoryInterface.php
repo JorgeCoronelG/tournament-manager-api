@@ -10,6 +10,7 @@ use App\Models\League;
 use App\Models\LeaguePlan;
 use App\Models\Tournament;
 use App\Models\TournamentGroup;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -96,4 +97,33 @@ interface TournamentRepositoryInterface extends BaseRepositoryInterface
      * Con `$withDiscount` copia también el descuento del plan al torneo.
      */
     public function activateWithPlan(Tournament $tournament, LeaguePlan $leaguePlan, bool $withDiscount = false): Tournament;
+
+    /**
+     * Torneos con plan guardado que pueden tener un periodo en el rango: iniciados a más tardar en `$to` y, sin
+     * finalizar o finalizados desde `$from`. Cargan su liga, aunque esté eliminada.
+     *
+     * @return Collection<int, Tournament>
+     */
+    public function findBillingCandidates(CarbonImmutable $from, CarbonImmutable $to, ?int $leagueId, ?int $tournamentId = null): Collection;
+
+    /**
+     * Torneos en curso o en liguilla con plan guardado, con su liga aunque esté eliminada.
+     *
+     * @return Collection<int, Tournament>
+     */
+    public function findActiveBillable(?int $leagueId, ?int $tournamentId): Collection;
+
+    /**
+     * Torneos facturables de la liga, por nombre.
+     *
+     * @return Collection<int, Tournament>
+     */
+    public function findBillableByLeague(int $leagueId): Collection;
+
+    /**
+     * Todos los torneos facturables, con sus periodos guardados.
+     *
+     * @return Collection<int, Tournament>
+     */
+    public function findBillable(): Collection;
 }

@@ -7,6 +7,7 @@ use App\Contracts\Repositories\PlayoffRepositoryInterface;
 use App\Contracts\Repositories\RegistrationRepositoryInterface;
 use App\Contracts\Repositories\RosterRepositoryInterface;
 use App\Contracts\Repositories\TournamentRepositoryInterface;
+use App\Contracts\Services\BillingPeriodSyncServiceInterface;
 use App\Contracts\Services\GroupServiceInterface;
 use App\Contracts\Services\TournamentServiceInterface;
 use App\Core\BaseService;
@@ -40,6 +41,7 @@ class TournamentService extends BaseService implements TournamentServiceInterfac
         protected GroupServiceInterface $groupService,
         protected PlayoffRepositoryInterface $playoffRepository,
         protected LeaguePlanRepositoryInterface $leaguePlanRepository,
+        protected BillingPeriodSyncServiceInterface $billingPeriodSync
     ) {
         parent::__construct($tournamentRepository);
     }
@@ -158,7 +160,15 @@ class TournamentService extends BaseService implements TournamentServiceInterfac
         }
 
         if ($status !== TournamentStatus::IN_PROGRESS) {
-            return $this->tournamentRepository->updateStatus($tournament, $status);
+            return DB::transaction(function () use ($tournament, $status): Tournament {
+                $tournament = $this->tournamentRepository->updateStatus($tournament, $status);
+
+                if ($status === TournamentStatus::FINISHED) {
+                    $this->billingPeriodSync->syncTournament($tournament);
+                }
+
+                return $tournament;
+            });
         }
 
         return $this->activate($tournament, $leaguePlanId);
@@ -204,7 +214,11 @@ class TournamentService extends BaseService implements TournamentServiceInterfac
             // El uso se toma en la misma transacción: si la activación falla, no se consume.
             $withDiscount = $this->leaguePlanRepository->consumeDiscount($leaguePlan);
 
-            return $this->tournamentRepository->activateWithPlan($tournament, $leaguePlan, $withDiscount);
+            $tournament = $this->tournamentRepository->activateWithPlan($tournament, $leaguePlan, $withDiscount);
+            // Con inicio hoy, el periodo 1 existe desde la activación.
+            $this->billingPeriodSync->syncTournament($tournament);
+
+            return $tournament;
         });
     }
 

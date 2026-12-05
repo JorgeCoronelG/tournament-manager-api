@@ -32,6 +32,7 @@ class RepositoryServiceProvider extends ServiceProvider
         'PlanRepositoryInterface' => 'PlanRepository',
         'LeaguePlanRepositoryInterface' => 'LeaguePlanRepository',
         'DiscountRepositoryInterface' => 'DiscountRepository',
+        'BillingPeriodRepositoryInterface' => 'BillingPeriodRepository',
         'FeedRepositoryInterface' => 'FeedRepository',
     ];
 

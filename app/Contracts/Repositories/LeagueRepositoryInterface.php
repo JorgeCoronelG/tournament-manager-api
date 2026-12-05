@@ -6,6 +6,7 @@ use App\Core\Classes\ListQuery;
 use App\Core\Contracts\BaseRepositoryInterface;
 use App\Core\Enum\LeagueStatus;
 use App\Models\League;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
@@ -31,4 +32,11 @@ interface LeagueRepositoryInterface extends BaseRepositoryInterface
      * Ligas no eliminadas que administra el usuario.
      */
     public function countByAdmin(int $adminUserId): int;
+
+    /**
+     * Ligas con al menos un torneo facturable, incluidas las inactivas y las eliminadas, ordenadas por nombre.
+     *
+     * @return Collection<int, League>
+     */
+    public function findWithBillableTournaments(): Collection;
 }
