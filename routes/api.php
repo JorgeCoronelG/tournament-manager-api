@@ -120,6 +120,7 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value.','
         Route::get('/limits', [LeagueController::class, 'limits']);
         // Solo lectura para el encargado; asignar, cambiar y quitar son del superadmin (grupo de abajo).
         Route::get('/plans', [LeaguePlanController::class, 'index']);
+        Route::get('/billing/upcoming', [BillingController::class, 'leagueUpcoming']);
 
         Route::get('/referees', [RefereeController::class, 'index']);
         Route::post('/referees', [RefereeController::class, 'store']);

@@ -30,6 +30,13 @@ interface BillingServiceInterface
     public function upcomingCharges(?int $leagueId, ?int $tournamentId): array;
 
     /**
+     * Los próximos cobros de una liga, por inicio del periodo y nombre del torneo.
+     *
+     * @return array{rows: list<array{tournament: Tournament, period: PeriodData}>, totals: array{total_amount: float, count: int}}
+     */
+    public function leagueUpcomingCharges(int $leagueId): array;
+
+    /**
      * Opciones del filtro de liga: solo las que tienen algo facturable.
      *
      * @return Collection<int, League>

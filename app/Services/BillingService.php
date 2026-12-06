@@ -76,6 +76,16 @@ class BillingService implements BillingServiceInterface
         ];
     }
 
+    public function leagueUpcomingCharges(int $leagueId): array
+    {
+        $charges = $this->upcomingCharges($leagueId, null);
+
+        usort($charges['rows'], fn (array $a, array $b): int => [$a['period']->startsOn->toDateString(), $a['tournament']->name, $a['tournament']->id]
+            <=> [$b['period']->startsOn->toDateString(), $b['tournament']->name, $b['tournament']->id]);
+
+        return $charges;
+    }
+
     public function leagueOptions(): Collection
     {
         return $this->leagueRepository->findWithBillableTournaments();

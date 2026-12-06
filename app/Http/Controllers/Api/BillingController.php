@@ -10,10 +10,13 @@ use App\Http\Requests\Billing\UpcomingBillingRequest;
 use App\Http\Resources\Billing\BillingLeagueResource;
 use App\Http\Resources\Billing\BillingRowResource;
 use App\Http\Resources\Billing\BillingTournamentResource;
+use App\Http\Resources\Billing\LeagueUpcomingBillingResource;
 use App\Http\Resources\Billing\TournamentBillingResource;
 use App\Http\Resources\Billing\UpcomingBillingResource;
+use App\Models\League;
 use App\Models\Tournament;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 class BillingController extends BaseApiController
@@ -58,6 +61,16 @@ class BillingController extends BaseApiController
 
         return $this->successResponse([
             'data' => UpcomingBillingResource::collection($upcoming['rows'])->resolve($request),
+            'totals' => $upcoming['totals'],
+        ], Response::HTTP_OK);
+    }
+
+    public function leagueUpcoming(Request $request, League $league): JsonResponse
+    {
+        $upcoming = $this->billingService->leagueUpcomingCharges($league->id);
+
+        return $this->successResponse([
+            'data' => LeagueUpcomingBillingResource::collection($upcoming['rows'])->resolve($request),
             'totals' => $upcoming['totals'],
         ], Response::HTTP_OK);
     }
