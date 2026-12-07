@@ -45,7 +45,7 @@ class BillingPeriodCalculator
                 $discountDurationType === DiscountDuration::WHOLE_TOURNAMENT
                 || ($discountDurationType === DiscountDuration::MONTHS && $number <= (int) $discountDurationMonths)
             );
-            $amount = round($discounted ? $monthlyPrice * (1 - $discountPercentage / 100) : $monthlyPrice, 2);
+            $amounts = self::amounts($monthlyPrice, $discounted ? $discountPercentage : null);
 
             $periods[] = new PeriodData(
                 number: $number,
@@ -53,8 +53,8 @@ class BillingPeriodCalculator
                 endsOn: $start->addMonthsNoOverflow($number)->subDay(),
                 listPrice: round($monthlyPrice, 2),
                 discount: $discounted ? ['name' => $discountName, 'percentage' => $discountPercentage] : null,
-                discountAmount: round($monthlyPrice - $amount, 2),
-                amount: $amount,
+                discountAmount: $amounts['discount_amount'],
+                amount: $amounts['amount'],
                 status: $started ? PeriodData::STARTED : PeriodData::UPCOMING,
             );
 
@@ -62,6 +62,19 @@ class BillingPeriodCalculator
                 return $periods;
             }
         }
+    }
+
+    /**
+     * Importe y descuento de un mes con ese porcentaje (null o 0: precio de lista). Una sola fórmula para el cálculo
+     * de los periodos y para el ajuste manual.
+     *
+     * @return array{amount: float, discount_amount: float}
+     */
+    public static function amounts(float $listPrice, ?float $percentage): array
+    {
+        $amount = round($percentage === null ? $listPrice : $listPrice * (1 - $percentage / 100), 2);
+
+        return ['amount' => $amount, 'discount_amount' => round($listPrice - $amount, 2)];
     }
 
     /**

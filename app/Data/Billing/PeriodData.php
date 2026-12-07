@@ -17,6 +17,7 @@ final readonly class PeriodData
 
     /**
      * @param  array{name: string|null, percentage: float}|null  $discount
+     * @param  array<string, mixed>|null  $adjustment  Solo en periodos guardados que tienen un ajuste manual.
      */
     public function __construct(
         public int $number,
@@ -29,6 +30,9 @@ final readonly class PeriodData
         public string $status,
         // null en el periodo por iniciar, que no se guarda.
         public ?PaymentStatus $paymentStatus = null,
+        // null en el periodo por iniciar, que no se guarda.
+        public ?int $id = null,
+        public ?array $adjustment = null,
     ) {}
 
     public static function fromModel(BillingPeriod $period): self
@@ -43,6 +47,32 @@ final readonly class PeriodData
             amount: $period->amount,
             status: self::STARTED,
             paymentStatus: $period->payment_status,
+            id: $period->id,
+            adjustment: self::adjustmentOf($period),
         );
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function adjustmentOf(BillingPeriod $period): ?array
+    {
+        if ($period->adjusted_at === null) {
+            return null;
+        }
+
+        $adjuster = $period->adjuster;
+
+        return [
+            'reason' => $period->adjustment_reason,
+            'adjusted_by' => $adjuster === null ? null : ['id' => $adjuster->id, 'name' => trim($adjuster->first_name.' '.$adjuster->last_name)],
+            'adjusted_at' => $period->adjusted_at,
+            'original' => [
+                'discount_name' => $period->original_discount_name,
+                'discount_percentage' => $period->original_discount_percentage,
+                'discount_amount' => $period->original_discount_amount,
+                'amount' => $period->original_amount,
+            ],
+        ];
     }
 }

@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Contracts\Repositories\LeaguePlanRepositoryInterface;
 use App\Contracts\Repositories\ScheduleRepositoryInterface;
 use App\Contracts\Repositories\TournamentRepositoryInterface;
+use App\Contracts\Services\BillingAdjustmentServiceInterface;
 use App\Contracts\Services\BillingPeriodSyncServiceInterface;
 use App\Contracts\Services\MatchServiceInterface;
 use App\Contracts\Services\PlayoffScheduleServiceInterface;
@@ -276,11 +277,40 @@ class DevelopmentSeeder extends Seeder
         foreach ($scenarios as [$league, $name, , , $paid]) {
             $this->markPeriodsAsPaid(Tournament::query()->where('league_id', $league->id)->where('name', $name)->firstOrFail(), $paid);
         }
+
+        $this->seedPeriodAdjustments();
     }
 
     /**
      * @return list<League>
      */
+    private function seedPeriodAdjustments(): void
+    {
+        $actor = User::query()->where('email', 'admin@example.com')->first();
+
+        if ($actor === null) {
+            return;
+        }
+
+        // El último periodo pendiente de cada torneo: uno al 50% y otro al 100%, que queda sin cobro.
+        foreach ([
+            ['Torneo descuento 2 meses', 50, 'Acuerdo comercial con la liga por el retraso en el arranque'],
+            ['Torneo inicio día 31', 100, 'Cortesía por la promoción de apertura'],
+        ] as [$name, $percentage, $reason]) {
+            $tournament = Tournament::query()->where('name', $name)->first();
+
+            if ($tournament === null || $tournament->billingPeriods()->whereNotNull('adjusted_at')->exists()) {
+                continue;
+            }
+
+            $period = $tournament->billingPeriods()->where('payment_status', PaymentStatus::PENDING)->orderByDesc('number')->first();
+
+            if ($period !== null) {
+                app(BillingAdjustmentServiceInterface::class)->adjust($period, $percentage, $reason, $actor);
+            }
+        }
+    }
+
     private function seedBillingLeagues(): array
     {
         $leagues = [];

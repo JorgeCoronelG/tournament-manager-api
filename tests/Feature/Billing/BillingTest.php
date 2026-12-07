@@ -79,6 +79,7 @@ class BillingTest extends TestCase
             'league' => ['id' => $alfa->id, 'name' => 'Alfa'],
             'tournament' => ['id' => $first->id, 'name' => $first->name, 'status' => 'in_progress'],
             'plan_name' => 'Básico',
+            'id' => $response->json('data.0.id'),
             'number' => 1,
             'starts_on' => '2026-10-10',
             'ends_on' => '2026-11-09',
@@ -88,7 +89,9 @@ class BillingTest extends TestCase
             'amount' => 199.5,
             'status' => 'started',
             'payment_status' => 'pending',
+            'adjustment' => null,
         ], $response->json('data.0'));
+        $this->assertSame($first->billingPeriods()->where('number', 1)->value('id'), $response->json('data.0.id'));
         $response->assertJsonPath('data.1.number', 2)->assertJsonPath('data.1.status', 'started');
 
         $this->getJson("/api/billing?month=2026-10&league_id={$beta->id}", $this->header)->assertOk()

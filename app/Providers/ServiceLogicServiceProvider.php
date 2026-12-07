@@ -42,6 +42,7 @@ class ServiceLogicServiceProvider extends ServiceProvider
         'DiscountServiceInterface' => 'DiscountService',
         'BillingServiceInterface' => 'BillingService',
         'BillingPeriodSyncServiceInterface' => 'BillingPeriodSyncService',
+        'BillingAdjustmentServiceInterface' => 'BillingAdjustmentService',
         'LogoProcessorInterface' => 'LogoImageProcessor',
         'PhotoProcessorInterface' => 'PhotoImageProcessor',
         'SignupServiceInterface' => 'SignupService',

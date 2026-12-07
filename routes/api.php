@@ -3,6 +3,7 @@
 use App\Core\Enum\Role as RoleEnum;
 use App\Http\Controllers\Api\AgendaController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BillingAdjustmentController;
 use App\Http\Controllers\Api\BillingController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DiscountController;
@@ -303,4 +304,10 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value])->
     Route::get('/billing/tournaments', [BillingController::class, 'tournaments']);
     Route::get('/billing/upcoming', [BillingController::class, 'upcoming']);
     Route::get('/tournaments/{tournament}/billing', [BillingController::class, 'show'])->whereNumber('tournament');
+
+    // Ajuste manual del descuento de un periodo guardado; el periodo de otro torneo responde 404.
+    Route::scopeBindings()->prefix('/tournaments/{tournament}/billing/periods/{period}/adjustment')->whereNumber(['tournament', 'period'])->group(function (): void {
+        Route::put('/', [BillingAdjustmentController::class, 'update']);
+        Route::delete('/', [BillingAdjustmentController::class, 'destroy']);
+    });
 });

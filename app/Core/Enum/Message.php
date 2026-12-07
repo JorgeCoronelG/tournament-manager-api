@@ -142,6 +142,10 @@ class Message
 
     public const BILLING_TOURNAMENT_WITHOUT_FINISH_DATE = 'Este torneo no tiene fecha de finalización registrada, así que no se factura.';
 
+    public const BILLING_PERIOD_PAID_NOT_ADJUSTABLE = 'Este periodo ya está pagado, así que no se puede cambiar su descuento.';
+
+    public const BILLING_PERIOD_NOT_ADJUSTED = 'Este periodo no tiene un ajuste manual que quitar.';
+
     public const TOURNAMENT_SPORT_LOCKED = 'No se puede cambiar el deporte de un torneo con equipos inscritos.';
 
     public const TEAM_SPORT_LOCKED = 'No se puede cambiar el deporte de un equipo con inscripciones activas.';

@@ -241,6 +241,16 @@ class Tournament extends Model
     }
 
     /**
+     * El {period} anidado en la ruta de un torneo se busca en sus periodos de facturación.
+     *
+     * @param  string  $childType
+     */
+    protected function childRouteBindingRelationshipName($childType): string
+    {
+        return $childType === 'period' ? 'billingPeriods' : parent::childRouteBindingRelationshipName($childType);
+    }
+
+    /**
      * @return HasMany<BillingPeriod, $this>
      */
     public function billingPeriods(): HasMany

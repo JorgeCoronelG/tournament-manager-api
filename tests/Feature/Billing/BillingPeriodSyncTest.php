@@ -122,11 +122,18 @@ class BillingPeriodSyncTest extends TestCase
         $header = $this->otherUserHeader('1');
         $tournament = $this->billable('2026-09-10');
         $urls = ['/api/billing?month=2026-10', "/api/tournaments/{$tournament->id}/billing"];
-        $before = array_map(fn (string $url) => $this->getJson($url, $header)->assertOk()->json(), $urls);
+        // Al regenerarse, el periodo recibe otro id: se compara todo lo demás.
+        $withoutIds = function (array $json) use (&$withoutIds): array {
+            unset($json['id']);
+
+            return array_map(fn (mixed $value) => is_array($value) ? $withoutIds($value) : $value, $json);
+        };
+        $read = fn () => array_map(fn (string $url) => $withoutIds($this->getJson($url, $header)->assertOk()->json()), $urls);
+        $before = $read();
 
         BillingPeriod::query()->delete();
 
-        $this->assertSame($before, array_map(fn (string $url) => $this->getJson($url, $header)->assertOk()->json(), $urls));
+        $this->assertSame($before, $read());
         $this->assertDatabaseCount('billing_periods', 2);
 
         $tournament->forceFill(['monthly_price' => 500])->save();
@@ -167,7 +174,8 @@ class BillingPeriodSyncTest extends TestCase
             'Torneo descuento 2 meses' => [2, 2, 0],
             'Torneo recién iniciado' => [0, 1, 0],
             'Torneo piloto gratis' => [0, 0, 4],
-            'Torneo inicio día 31' => [2, 2, 0],
+            // Su último periodo pendiente quedó ajustado al 100%.
+            'Torneo inicio día 31' => [2, 1, 1],
             'Torneo con inicio futuro' => [0, 0, 0],
             'Torneo con 20% todo el torneo' => [0, 2, 0],
         ];
@@ -188,6 +196,13 @@ class BillingPeriodSyncTest extends TestCase
             $tournaments['Torneo inicio día 31']->billingPeriods()->orderBy('number')->get()->map(fn (BillingPeriod $period) => $period->starts_on->toDateString())->all()
         );
         $this->assertSame(0, LeaguePlan::query()->whereColumn('discount_uses', '>', 'quantity')->count());
+
+        // Ajustes de ejemplo: uno al 50% (sigue pendiente) y otro al 100% (sin cobro), con su original.
+        $adjusted = BillingPeriod::query()->whereNotNull('adjusted_at')->orderBy('id')->get();
+        $this->assertSame([50.0, 100.0], $adjusted->pluck('discount_percentage')->sort()->values()->all());
+        $this->assertSame(['pending', 'no_charge'], $adjusted->sortBy('discount_percentage')->pluck('payment_status')->map->value->values()->all());
+        $this->assertNotNull($adjusted->first()?->original_amount);
+        $this->assertNotNull($adjusted->first()?->adjustment_reason);
 
         $discounted = $tournaments['Torneo con 20% todo el torneo'];
         $amount = round((float) $discounted->monthly_price * 0.8, 2);

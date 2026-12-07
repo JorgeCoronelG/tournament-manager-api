@@ -39,6 +39,18 @@ interface BillingPeriodRepositoryInterface extends BaseRepositoryInterface
     public function totalsStartingBetween(CarbonImmutable $from, CarbonImmutable $to, ?int $leagueId, ?int $tournamentId, ?PaymentStatus $status): array;
 
     /**
+     * El periodo con la fila bloqueada; solo dentro de una transacción.
+     */
+    public function lockById(int $id): BillingPeriod;
+
+    /**
+     * Guarda el ajuste manual (o su retiro) con los valores dados.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public function updateAdjustment(BillingPeriod $period, array $values): BillingPeriod;
+
+    /**
      * @return Collection<int, BillingPeriod>
      */
     public function findByTournament(int $tournamentId): Collection;

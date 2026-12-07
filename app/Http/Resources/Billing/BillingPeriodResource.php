@@ -17,6 +17,7 @@ class BillingPeriodResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            'id' => $this->resource->id,
             'number' => $this->resource->number,
             'starts_on' => $this->resource->startsOn->toDateString(),
             'ends_on' => $this->resource->endsOn->toDateString(),
@@ -26,6 +27,8 @@ class BillingPeriodResource extends JsonResource
             'amount' => $this->resource->amount,
             'status' => $this->resource->status,
             'payment_status' => $this->resource->paymentStatus,
+            // Solo lo ven los recursos del superadministrador.
+            'adjustment' => $this->resource->adjustment,
         ];
     }
 }

@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class BillingPeriod extends Model
 {
     /**
-     * Solo lo escribe la sincronización.
+     * Solo lo escriben la sincronización y el ajuste manual, con forceFill.
      *
      * @var list<string>
      */
@@ -34,7 +34,22 @@ class BillingPeriod extends Model
         'payment_status' => PaymentStatus::class,
         'paid_at' => 'datetime',
         'paid_by' => 'integer',
+        'adjusted_at' => 'datetime',
+        'adjusted_by' => 'integer',
+        'original_discount_percentage' => 'float',
+        'original_discount_amount' => 'float',
+        'original_amount' => 'float',
     ];
+
+    /**
+     * Quien hizo el último ajuste manual.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function adjuster(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'adjusted_by');
+    }
 
     /**
      * @return BelongsTo<Tournament, $this>

@@ -43,7 +43,7 @@ class BillingPeriodRepository extends BaseRepository implements BillingPeriodRep
             // Solo para ordenar; incluyen las ligas y los torneos eliminados.
             ->join('leagues', 'leagues.id', '=', 'billing_periods.league_id')
             ->join('tournaments', 'tournaments.id', '=', 'billing_periods.tournament_id')
-            ->with(['tournament' => $withDeleted, 'tournament.league' => $withDeleted]);
+            ->with(['adjuster', 'tournament' => $withDeleted, 'tournament.league' => $withDeleted]);
 
         if ($sort !== null) {
             $this->orderByColumn($query, $sort, $direction);
@@ -111,6 +111,19 @@ class BillingPeriodRepository extends BaseRepository implements BillingPeriodRep
 
     public function findByTournament(int $tournamentId): Collection
     {
-        return $this->entity->newQuery()->where('tournament_id', $tournamentId)->orderBy('number')->get();
+        return $this->entity->newQuery()->with('adjuster')->where('tournament_id', $tournamentId)->orderBy('number')->get();
+    }
+
+    public function lockById(int $id): BillingPeriod
+    {
+        return $this->entity->newQuery()->lockForUpdate()->findOrFail($id);
+    }
+
+    public function updateAdjustment(BillingPeriod $period, array $values): BillingPeriod
+    {
+        $period->forceFill($values);
+        $period->saveOrFail();
+
+        return $period;
     }
 }
