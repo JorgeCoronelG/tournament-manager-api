@@ -44,11 +44,19 @@ interface BillingPeriodRepositoryInterface extends BaseRepositoryInterface
     public function lockById(int $id): BillingPeriod;
 
     /**
-     * Guarda el ajuste manual (o su retiro) con los valores dados.
+     * Los periodos que existan de esos ids, bloqueados en orden de id; solo dentro de una transacción.
+     *
+     * @param  list<int>  $ids
+     * @return Collection<int, BillingPeriod>
+     */
+    public function lockByIds(array $ids): Collection;
+
+    /**
+     * Guarda un ajuste o un pago (o su retiro) con los valores dados.
      *
      * @param  array<string, mixed>  $values
      */
-    public function updateAdjustment(BillingPeriod $period, array $values): BillingPeriod;
+    public function updatePeriod(BillingPeriod $period, array $values): BillingPeriod;
 
     /**
      * @return Collection<int, BillingPeriod>

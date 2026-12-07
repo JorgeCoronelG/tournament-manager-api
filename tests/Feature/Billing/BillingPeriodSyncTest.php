@@ -204,6 +204,12 @@ class BillingPeriodSyncTest extends TestCase
         $this->assertNotNull($adjusted->first()?->original_amount);
         $this->assertNotNull($adjusted->first()?->adjustment_reason);
 
+        // Los pagados tienen fecha, método (los tres), nota y quién los registró; hay pendientes en varias ligas.
+        $paid = BillingPeriod::query()->where('payment_status', 'paid')->get();
+        $this->assertSame(0, $paid->filter(fn (BillingPeriod $period) => $period->paid_on === null || $period->payment_method === null || $period->payment_note === null || $period->paid_by === null)->count());
+        $this->assertEqualsCanonicalizing(['cash', 'transfer', 'other'], $paid->pluck('payment_method')->map->value->unique()->values()->all());
+        $this->assertGreaterThan(1, BillingPeriod::query()->where('payment_status', 'pending')->distinct()->count('league_id'));
+
         $discounted = $tournaments['Torneo con 20% todo el torneo'];
         $amount = round((float) $discounted->monthly_price * 0.8, 2);
         $leaguePlan = LeaguePlan::query()->findOrFail($discounted->league_plan_id);

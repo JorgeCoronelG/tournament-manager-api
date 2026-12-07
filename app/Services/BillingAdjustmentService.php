@@ -46,7 +46,7 @@ class BillingAdjustmentService implements BillingAdjustmentServiceInterface
                 ];
             }
 
-            return $this->billingPeriodRepository->updateAdjustment($locked, $values)->load('adjuster');
+            return $this->billingPeriodRepository->updatePeriod($locked, $values)->load('adjuster');
         });
     }
 
@@ -59,7 +59,7 @@ class BillingAdjustmentService implements BillingAdjustmentServiceInterface
                 throw new CustomErrorException(Message::BILLING_PERIOD_NOT_ADJUSTED, Response::HTTP_UNPROCESSABLE_ENTITY);
             }
 
-            return $this->billingPeriodRepository->updateAdjustment($locked, [
+            return $this->billingPeriodRepository->updatePeriod($locked, [
                 'discount_name' => $locked->original_discount_name,
                 'discount_percentage' => $locked->original_discount_percentage,
                 'discount_amount' => $locked->original_discount_amount ?? 0,

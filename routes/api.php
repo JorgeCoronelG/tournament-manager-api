@@ -5,11 +5,13 @@ use App\Http\Controllers\Api\AgendaController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BillingAdjustmentController;
 use App\Http\Controllers\Api\BillingController;
+use App\Http\Controllers\Api\BillingPaymentController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DiscountController;
 use App\Http\Controllers\Api\FeedController;
 use App\Http\Controllers\Api\FieldController;
 use App\Http\Controllers\Api\GroupController;
+use App\Http\Controllers\Api\LeagueBillingController;
 use App\Http\Controllers\Api\LeagueController;
 use App\Http\Controllers\Api\LeaguePlanController;
 use App\Http\Controllers\Api\ManagerRosterController;
@@ -122,6 +124,8 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value.','
         // Solo lectura para el encargado; asignar, cambiar y quitar son del superadmin (grupo de abajo).
         Route::get('/plans', [LeaguePlanController::class, 'index']);
         Route::get('/billing/upcoming', [BillingController::class, 'leagueUpcoming']);
+        Route::get('/billing', [LeagueBillingController::class, 'index']);
+        Route::get('/billing/tournaments', [LeagueBillingController::class, 'tournaments']);
 
         Route::get('/referees', [RefereeController::class, 'index']);
         Route::post('/referees', [RefereeController::class, 'store']);
@@ -157,6 +161,7 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value.','
             Route::get('/tournaments/history/years', [TournamentController::class, 'historyYears']);
             Route::post('/tournaments', [TournamentController::class, 'store']);
             Route::get('/tournaments/{tournament}', [TournamentController::class, 'show']);
+            Route::get('/tournaments/{tournament}/billing', [LeagueBillingController::class, 'show']);
             Route::get('/tournaments/{tournament}/summary', [TournamentController::class, 'summary']);
             Route::put('/tournaments/{tournament}', [TournamentController::class, 'update']);
             Route::patch('/tournaments/{tournament}/status', [TournamentController::class, 'updateStatus']);
@@ -310,4 +315,8 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value])->
         Route::put('/', [BillingAdjustmentController::class, 'update']);
         Route::delete('/', [BillingAdjustmentController::class, 'destroy']);
     });
+
+    Route::post('/billing/payments', [BillingPaymentController::class, 'store']);
+    Route::delete('/tournaments/{tournament}/billing/periods/{period}/payment', [BillingPaymentController::class, 'destroy'])
+        ->whereNumber(['tournament', 'period'])->scopeBindings();
 });

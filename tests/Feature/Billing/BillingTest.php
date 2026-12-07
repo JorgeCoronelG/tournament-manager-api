@@ -89,6 +89,7 @@ class BillingTest extends TestCase
             'amount' => 199.5,
             'status' => 'started',
             'payment_status' => 'pending',
+            'payment' => null,
             'adjustment' => null,
         ], $response->json('data.0'));
         $this->assertSame($first->billingPeriods()->where('number', 1)->value('id'), $response->json('data.0.id'));

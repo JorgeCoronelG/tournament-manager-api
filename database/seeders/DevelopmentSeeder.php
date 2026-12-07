@@ -17,6 +17,7 @@ use App\Core\Enum\FieldStatus;
 use App\Core\Enum\LeagueRefereeStatus;
 use App\Core\Enum\LeagueStatus;
 use App\Core\Enum\MatchStatus;
+use App\Core\Enum\PaymentMethod;
 use App\Core\Enum\PaymentStatus;
 use App\Core\Enum\PlayerGender;
 use App\Core\Enum\RegistrationStatus;
@@ -281,9 +282,6 @@ class DevelopmentSeeder extends Seeder
         $this->seedPeriodAdjustments();
     }
 
-    /**
-     * @return list<League>
-     */
     private function seedPeriodAdjustments(): void
     {
         $actor = User::query()->where('email', 'admin@example.com')->first();
@@ -311,6 +309,9 @@ class DevelopmentSeeder extends Seeder
         }
     }
 
+    /**
+     * @return list<League>
+     */
     private function seedBillingLeagues(): array
     {
         $leagues = [];
@@ -415,19 +416,32 @@ class DevelopmentSeeder extends Seeder
 
     /**
      * Marca como pagados los primeros `$upTo` periodos (null = todos). Los de importe cero se quedan sin cobro.
+     * También completa los ya pagados que no tengan método, de corridas anteriores.
      */
     private function markPeriodsAsPaid(Tournament $tournament, ?int $upTo): void
     {
         $adminId = User::query()->where('email', 'admin@example.com')->value('id');
-        $pending = $tournament->billingPeriods()
-            ->where('payment_status', PaymentStatus::PENDING)
+        $periods = $tournament->billingPeriods()
             ->where('amount', '>', 0)
             ->when($upTo !== null, fn ($query) => $query->where('number', '<=', $upTo))
+            ->where(fn ($query) => $query
+                ->where('payment_status', PaymentStatus::PENDING)
+                ->orWhere(fn ($paid) => $paid->where('payment_status', PaymentStatus::PAID)->whereNull('payment_method')))
             ->get();
+        $examples = [
+            [PaymentMethod::CASH, 'Pago en efectivo en la oficina'],
+            [PaymentMethod::TRANSFER, 'Transferencia, referencia 004512'],
+            [PaymentMethod::OTHER, 'Compensado con un saldo a favor'],
+        ];
 
-        foreach ($pending as $period) {
+        foreach ($periods as $period) {
+            [$method, $note] = $examples[($period->number - 1) % count($examples)];
+
             $period->forceFill([
                 'payment_status' => PaymentStatus::PAID,
+                'paid_on' => $period->starts_on->toDateString(),
+                'payment_method' => $method,
+                'payment_note' => $note,
                 'paid_at' => $period->starts_on->setTime(10, 0),
                 'paid_by' => $adminId,
             ])->save();

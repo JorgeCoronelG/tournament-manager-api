@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Core\Enum\PaymentMethod;
 use App\Core\Enum\PaymentStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class BillingPeriod extends Model
 {
     /**
-     * Solo lo escriben la sincronización y el ajuste manual, con forceFill.
+     * Solo lo escriben la sincronización, el ajuste manual y los pagos, con forceFill.
      *
      * @var list<string>
      */
@@ -34,12 +35,24 @@ class BillingPeriod extends Model
         'payment_status' => PaymentStatus::class,
         'paid_at' => 'datetime',
         'paid_by' => 'integer',
+        'paid_on' => 'immutable_date',
+        'payment_method' => PaymentMethod::class,
         'adjusted_at' => 'datetime',
         'adjusted_by' => 'integer',
         'original_discount_percentage' => 'float',
         'original_discount_amount' => 'float',
         'original_amount' => 'float',
     ];
+
+    /**
+     * Quien registró el pago.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function payer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'paid_by');
+    }
 
     /**
      * Quien hizo el último ajuste manual.

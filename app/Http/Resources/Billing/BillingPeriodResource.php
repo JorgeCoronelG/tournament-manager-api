@@ -27,7 +27,8 @@ class BillingPeriodResource extends JsonResource
             'amount' => $this->resource->amount,
             'status' => $this->resource->status,
             'payment_status' => $this->resource->paymentStatus,
-            // Solo lo ven los recursos del superadministrador.
+            // Pago y ajuste solo salen en los recursos del superadministrador.
+            'payment' => $this->resource->payment,
             'adjustment' => $this->resource->adjustment,
         ];
     }

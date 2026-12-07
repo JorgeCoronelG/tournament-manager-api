@@ -15,6 +15,6 @@ class UpcomingBillingResource extends BillingRowResource
      */
     public function toArray(Request $request): array
     {
-        return Arr::except(parent::toArray($request), ['id', 'status', 'payment_status', 'adjustment']);
+        return Arr::except(parent::toArray($request), ['id', 'status', 'payment_status', 'payment', 'adjustment']);
     }
 }

@@ -33,10 +33,15 @@ trait ValidatesBillingFilters
                 return;
             }
 
-            if ($this->filled('league_id') && $tournament->league_id !== $this->integer('league_id')) {
-                $fail(Message::BILLING_FILTER_TOURNAMENT_OTHER_LEAGUE);
+            if ($this->leagueId() !== null && $tournament->league_id !== $this->leagueId()) {
+                $fail($this->otherLeagueMessage());
             }
         };
+    }
+
+    protected function otherLeagueMessage(): string
+    {
+        return Message::BILLING_FILTER_TOURNAMENT_OTHER_LEAGUE;
     }
 
     public function leagueId(): ?int

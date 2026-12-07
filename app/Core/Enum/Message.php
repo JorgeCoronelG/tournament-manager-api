@@ -146,6 +146,10 @@ class Message
 
     public const BILLING_PERIOD_NOT_ADJUSTED = 'Este periodo no tiene un ajuste manual que quitar.';
 
+    public const BILLING_PAYMENT_PERIODS_NOT_PENDING = 'Solo se pueden marcar como pagados los periodos pendientes. No se marcó ninguno.';
+
+    public const BILLING_PERIOD_NOT_PAID = 'Este periodo no está pagado, así que no hay pago que deshacer.';
+
     public const TOURNAMENT_SPORT_LOCKED = 'No se puede cambiar el deporte de un torneo con equipos inscritos.';
 
     public const TEAM_SPORT_LOCKED = 'No se puede cambiar el deporte de un equipo con inscripciones activas.';
