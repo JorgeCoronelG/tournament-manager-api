@@ -11,6 +11,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class TournamentResource extends JsonResource
 {
+    use IncludesBillingAccess;
+
     /**
      * Los enums viajan como código; el front traduce las etiquetas.
      *
@@ -46,6 +48,7 @@ class TournamentResource extends JsonResource
             'discount_duration_type' => $this->resource->discount_duration_type,
             'discount_duration_months' => $this->resource->discount_duration_months,
             'created_at' => $this->resource->created_at,
+            'billing_access' => $this->billingAccess($this->resource)->toArray(),
         ];
     }
 }

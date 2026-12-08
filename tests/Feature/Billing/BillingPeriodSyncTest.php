@@ -170,14 +170,14 @@ class BillingPeriodSyncTest extends TestCase
         $expected = [
             'Apertura - 5 meses, todo pagado' => [6, 0, 0],
             'Torneo finalizado' => [6, 0, 0],
-            'Torneo con descuento primer mes' => [3, 2, 0],
-            'Torneo descuento 2 meses' => [2, 2, 0],
-            'Torneo recién iniciado' => [0, 1, 0],
+            'Torneo con descuento primer mes' => [5, 0, 0],
+            'Torneo descuento 2 meses' => [4, 0, 0],
+            'Torneo recién iniciado' => [1, 0, 0],
             'Torneo piloto gratis' => [0, 0, 4],
             // Su último periodo pendiente quedó ajustado al 100%.
-            'Torneo inicio día 31' => [2, 1, 1],
+            'Torneo inicio día 31' => [3, 0, 1],
             'Torneo con inicio futuro' => [0, 0, 0],
-            'Torneo con 20% todo el torneo' => [0, 2, 0],
+            'Torneo con 20% todo el torneo' => [2, 0, 0],
         ];
         $tournaments = Tournament::query()
             ->whereHas('league', fn ($query) => $query->where('name', 'like', 'Liga Facturación%'))
@@ -197,18 +197,27 @@ class BillingPeriodSyncTest extends TestCase
         );
         $this->assertSame(0, LeaguePlan::query()->whereColumn('discount_uses', '>', 'quantity')->count());
 
-        // Ajustes de ejemplo: uno al 50% (sigue pendiente) y otro al 100% (sin cobro), con su original.
+        // Ajustes de ejemplo: uno al 50% (después se paga) y otro al 100% (sin cobro), con su original.
         $adjusted = BillingPeriod::query()->whereNotNull('adjusted_at')->orderBy('id')->get();
         $this->assertSame([50.0, 100.0], $adjusted->pluck('discount_percentage')->sort()->values()->all());
-        $this->assertSame(['pending', 'no_charge'], $adjusted->sortBy('discount_percentage')->pluck('payment_status')->map->value->values()->all());
+        $this->assertSame(['paid', 'no_charge'], $adjusted->sortBy('discount_percentage')->pluck('payment_status')->map->value->values()->all());
         $this->assertNotNull($adjusted->first()?->original_amount);
         $this->assertNotNull($adjusted->first()?->adjustment_reason);
 
-        // Los pagados tienen fecha, método (los tres), nota y quién los registró; hay pendientes en varias ligas.
+        // Los pagados tienen fecha, método (los tres), nota y quién los registró; solo las dos ligas de cobranza tienen pendientes.
         $paid = BillingPeriod::query()->where('payment_status', 'paid')->get();
         $this->assertSame(0, $paid->filter(fn (BillingPeriod $period) => $period->paid_on === null || $period->payment_method === null || $period->payment_note === null || $period->paid_by === null)->count());
         $this->assertEqualsCanonicalizing(['cash', 'transfer', 'other'], $paid->pluck('payment_method')->map->value->unique()->values()->all());
-        $this->assertGreaterThan(1, BillingPeriod::query()->where('payment_status', 'pending')->distinct()->count('league_id'));
+        $this->assertSame(2, BillingPeriod::query()->where('payment_status', 'pending')->distinct()->count('league_id'));
+
+        $debts = BillingPeriod::query()->where('payment_status', 'pending')->with('tournament.league')->get()
+            ->map(fn (BillingPeriod $period) => $period->tournament?->league?->name.' / '.$period->tournament?->name)
+            ->unique()->sort()->values()->all();
+        $this->assertSame([
+            'Liga Cobranza / Torneo en gracia',
+            'Liga Cobranza / Torneo suspendido',
+            'Liga Cobranza Finalizada / Torneo finalizado con adeudo',
+        ], $debts);
 
         $discounted = $tournaments['Torneo con 20% todo el torneo'];
         $amount = round((float) $discounted->monthly_price * 0.8, 2);
@@ -226,7 +235,7 @@ class BillingPeriodSyncTest extends TestCase
         $header = $this->authHeader(User::query()->where('email', 'admin@example.com')->firstOrFail()->createToken('t')->plainTextToken);
         $statuses = fn (string $month) => collect($this->getJson("/api/billing?month={$month}&per_page=25", $header)->assertOk()->json('data'))
             ->pluck('payment_status');
-        $this->assertContains('pending', $statuses('2026-12'));
+        $this->assertContains('pending', $statuses('2026-11'));
         $this->assertContains('paid', $statuses('2026-09'));
 
         $upcoming = collect($this->getJson('/api/billing/upcoming', $header)->assertOk()->json('data'))->pluck('tournament.name');

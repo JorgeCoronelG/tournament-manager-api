@@ -2,13 +2,14 @@
 
 namespace App\Http\Resources\Billing;
 
+use App\Data\Billing\BillingAccessData;
 use App\Data\Billing\PeriodData;
 use App\Models\Tournament;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * @property array{tournament: Tournament, periods: list<PeriodData>} $resource
+ * @property array{tournament: Tournament, periods: list<PeriodData>, standings: array<int, array{overdue: bool, blocked_from: string|null}>, billing_access: BillingAccessData} $resource
  */
 class LeagueTournamentBillingResource extends JsonResource
 {
@@ -18,7 +19,9 @@ class LeagueTournamentBillingResource extends JsonResource
     public function toArray(Request $request): array
     {
         $tournament = $this->resource['tournament'];
-        $row = fn (PeriodData $period): array => (new LeagueBillingPeriodResource(['tournament' => $tournament, 'period' => $period]))->toArray($request);
+        $row = fn (PeriodData $period): array => (new LeagueBillingPeriodResource(
+            ['tournament' => $tournament, 'period' => $period] + ($this->resource['standings'][$period->id ?? 0] ?? [])
+        ))->toArray($request);
         $periods = collect($this->resource['periods']);
         $next = $periods->firstWhere('status', PeriodData::UPCOMING);
 
@@ -35,6 +38,7 @@ class LeagueTournamentBillingResource extends JsonResource
             ],
             'periods' => $periods->where('status', PeriodData::STARTED)->map($row)->values()->all(),
             'next_period' => $next === null ? null : $row($next),
+            'billing_access' => $this->resource['billing_access']->toArray(),
         ];
     }
 }

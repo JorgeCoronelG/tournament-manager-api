@@ -44,6 +44,8 @@ class ServiceLogicServiceProvider extends ServiceProvider
         'BillingPeriodSyncServiceInterface' => 'BillingPeriodSyncService',
         'BillingAdjustmentServiceInterface' => 'BillingAdjustmentService',
         'BillingPaymentServiceInterface' => 'BillingPaymentService',
+        'SettingServiceInterface' => 'SettingService',
+        'TournamentBillingAccessServiceInterface' => 'TournamentBillingAccessService',
         'LogoProcessorInterface' => 'LogoImageProcessor',
         'PhotoProcessorInterface' => 'PhotoImageProcessor',
         'SignupServiceInterface' => 'SignupService',

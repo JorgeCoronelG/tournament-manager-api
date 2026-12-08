@@ -91,6 +91,8 @@ class BillingTest extends TestCase
             'payment_status' => 'pending',
             'payment' => null,
             'adjustment' => null,
+            'overdue' => true,
+            'blocked_from' => '2026-10-25',
         ], $response->json('data.0'));
         $this->assertSame($first->billingPeriods()->where('number', 1)->value('id'), $response->json('data.0.id'));
         $response->assertJsonPath('data.1.number', 2)->assertJsonPath('data.1.status', 'started');

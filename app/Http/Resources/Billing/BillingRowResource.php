@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * @property array{tournament: Tournament, period: PeriodData} $resource
+ * @property array{tournament: Tournament, period: PeriodData, overdue?: bool, blocked_from?: string|null} $resource
  */
 class BillingRowResource extends JsonResource
 {
@@ -33,6 +33,12 @@ class BillingRowResource extends JsonResource
                 'duration_type' => $tournament->discount_duration_type,
                 'duration_months' => $tournament->discount_duration_months,
             ];
+        }
+
+        // Solo las filas de Gestión traen la situación de vencimiento.
+        if (array_key_exists('overdue', $this->resource)) {
+            $row['overdue'] = $this->resource['overdue'];
+            $row['blocked_from'] = $this->resource['blocked_from'] ?? null;
         }
 
         return $row;

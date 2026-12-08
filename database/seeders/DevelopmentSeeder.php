@@ -60,6 +60,8 @@ class DevelopmentSeeder extends Seeder
     private const BILLING_LEAGUES = [1 => 'Liga Facturación', 2 => 'Liga Facturación Norte', 3 => 'Liga Facturación Sur'];
 
     /** Descuento y torneo para ver el descuento en los próximos cobros. */
+    private const ACCESS_LEAGUES = ['Liga Cobranza', 'Liga Cobranza Finalizada'];
+
     private const WHOLE_DISCOUNT = 'Descuento 20% todo el torneo';
 
     private const WHOLE_DISCOUNT_TOURNAMENT = 'Torneo con 20% todo el torneo';
@@ -155,7 +157,21 @@ class DevelopmentSeeder extends Seeder
         $this->seedRefereeTestMatches($leagues);
         $this->seedLeaguePlans();
         $this->seedBillingScenarios();
+        $this->seedBillingAccessScenarios();
         app(BillingPeriodSyncServiceInterface::class)->syncAll();
+        $this->settleOtherLeagues();
+    }
+
+    /**
+     * Fuera de las ligas de cobranza nadie debe nada: así ningún otro torneo queda en gracia ni suspendido.
+     */
+    private function settleOtherLeagues(): void
+    {
+        Tournament::query()
+            ->whereHas('league', fn ($league) => $league->whereNotIn('name', self::ACCESS_LEAGUES))
+            ->whereHas('billingPeriods', fn ($periods) => $periods->where('payment_status', PaymentStatus::PENDING))
+            ->get()
+            ->each(fn (Tournament $tournament) => $this->markPeriodsAsPaid($tournament, null));
     }
 
     /**
@@ -280,6 +296,68 @@ class DevelopmentSeeder extends Seeder
         }
 
         $this->seedPeriodAdjustments();
+    }
+
+    /**
+     * Ligas para probar la gracia y la suspensión; son las únicas con adeudos.
+     *
+     * Las fechas son relativas al día en que se siembra y no se mueven al volver a ejecutar el seeder: con los días el
+     * torneo en gracia pasa a suspendido. Para refrescarlas hay que volver a sembrar la base de desarrollo desde cero
+     * (`php artisan migrate:fresh` y `php artisan db:seed --class=DevelopmentSeeder`; borra todos los datos).
+     */
+    private function seedBillingAccessScenarios(): void
+    {
+        $today = CarbonImmutable::today();
+        $current = $this->seedBillingAccessLeague('LIGACOB1', 'liga.cobranza@example.com', self::ACCESS_LEAGUES[0]);
+        $finished = $this->seedBillingAccessLeague('LIGACOB2', 'liga.cobranza2@example.com', self::ACCESS_LEAGUES[1]);
+
+        // [liga, nombre, días desde el inicio, pagado]
+        $scenarios = [
+            [$current, 'Torneo en gracia', 5, false],
+            [$current, 'Torneo suspendido', 20, false],
+            [$current, 'Torneo al corriente', 10, true],
+            [$finished, 'Torneo finalizado con adeudo', 45, false],
+            [$finished, 'Torneo finalizado al corriente', 10, true],
+        ];
+
+        foreach ($scenarios as [$league, $name, $days, $paid]) {
+            if (Tournament::query()->where('league_id', $league->id)->where('name', $name)->exists()) {
+                continue;
+            }
+
+            $this->seedActivatedTournament($league, $name, $today->subDays($days), null);
+            $tournament = Tournament::query()->where('league_id', $league->id)->where('name', $name)->firstOrFail();
+
+            if ($name === 'Torneo finalizado con adeudo') {
+                $tournament->forceFill(['status' => TournamentStatus::FINISHED, 'finished_at' => $today->subDays(10)])->save();
+            }
+
+            app(BillingPeriodSyncServiceInterface::class)->syncTournament($tournament);
+
+            if ($paid) {
+                $this->markPeriodsAsPaid($tournament, null);
+            }
+        }
+
+        // Para comprobar que la deuda del finalizado no deja activarlo.
+        if (! Tournament::query()->where('league_id', $finished->id)->where('name', 'Torneo por activar')->exists()) {
+            Tournament::factory()->create(['league_id' => $finished->id, 'name' => 'Torneo por activar', 'start_date' => $today->addDays(15)->toDateString()]);
+        }
+    }
+
+    private function seedBillingAccessLeague(string $code, string $email, string $name): League
+    {
+        $league = League::query()->where('name', $name)->first();
+
+        if ($league !== null) {
+            return $league;
+        }
+
+        $admin = User::query()->where('email', $email)->first()
+            ?? User::factory()->create(['user_code' => $code, 'phone' => $this->phone(), 'email' => $email]);
+        $admin->roles()->sync([RoleEnum::LEAGUE_ADMIN->value]);
+
+        return League::factory()->create(['admin_user_id' => $admin->id, 'name' => $name]);
     }
 
     private function seedPeriodAdjustments(): void
@@ -476,7 +554,7 @@ class DevelopmentSeeder extends Seeder
         // Las ligas demo, la inactiva y las de facturación son aparte: no cuentan como ligas base.
         $base = League::query()
             ->where('name', 'not like', self::DEMO_LEAGUE_PREFIX.'%')
-            ->whereNotIn('name', [self::INACTIVE_LEAGUE, ...array_values(self::BILLING_LEAGUES)])
+            ->whereNotIn('name', [self::INACTIVE_LEAGUE, ...array_values(self::BILLING_LEAGUES), ...self::ACCESS_LEAGUES])
             ->with('admin')
             ->orderBy('id');
 

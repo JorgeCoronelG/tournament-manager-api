@@ -13,6 +13,9 @@ class MonthlyBillingRequest extends FormRequest
 {
     use ValidatesBillingFilters;
 
+    /** Filtro calculado: pendientes con la gracia vencida. */
+    private const OVERDUE = 'overdue';
+
     private const PAGE_SIZES = [5, 10, 25];
 
     public function authorize(): bool
@@ -27,7 +30,7 @@ class MonthlyBillingRequest extends FormRequest
     {
         return $this->filterRules() + [
             'month' => ['required', 'date_format:Y-m'],
-            'status' => ['nullable', Rule::enum(PaymentStatus::class)],
+            'status' => ['nullable', Rule::in([...array_column(PaymentStatus::cases(), 'value'), self::OVERDUE])],
             'sort' => ['nullable', Rule::enum(BillingSort::class)],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],
             'page' => ['sometimes', 'integer', 'min:1'],
@@ -50,7 +53,16 @@ class MonthlyBillingRequest extends FormRequest
 
     public function paymentStatus(): ?PaymentStatus
     {
+        if ($this->overdueOnly()) {
+            return PaymentStatus::PENDING;
+        }
+
         return $this->filled('status') ? PaymentStatus::from($this->string('status')->value()) : null;
+    }
+
+    public function overdueOnly(): bool
+    {
+        return $this->string('status')->value() === self::OVERDUE;
     }
 
     public function sort(): ?BillingSort

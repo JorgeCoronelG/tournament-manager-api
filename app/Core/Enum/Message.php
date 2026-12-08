@@ -148,6 +148,8 @@ class Message
 
     public const BILLING_PAYMENT_PERIODS_NOT_PENDING = 'Solo se pueden marcar como pagados los periodos pendientes. No se marcó ninguno.';
 
+    public const BILLING_TOURNAMENT_SUSPENDED = 'Este torneo está suspendido por pagos pendientes. Contacta a Velto para reactivarlo.';
+
     public const BILLING_PERIOD_NOT_PAID = 'Este periodo no está pagado, así que no hay pago que deshacer.';
 
     public const TOURNAMENT_SPORT_LOCKED = 'No se puede cambiar el deporte de un torneo con equipos inscritos.';
@@ -497,6 +499,11 @@ class Message
     public static function getMessageMaxRosterBelowCurrent(int $max, string $team, int $players): string
     {
         return "No se puede fijar el máximo en {$max}: el equipo «{$team}» ya tiene {$players} jugadores (activos y pendientes).";
+    }
+
+    public static function getMessageBillingOverdueActivation(string $tournament): string
+    {
+        return "No puedes activar torneos mientras el torneo {$tournament} tenga pagos pendientes vencidos. Contacta a Velto para reactivarlo.";
     }
 
     public static function getMessageInvalidTournamentTransition(string $from, string $to): string

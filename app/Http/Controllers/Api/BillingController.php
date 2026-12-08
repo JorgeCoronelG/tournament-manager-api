@@ -33,7 +33,8 @@ class BillingController extends BaseApiController
             $request->paymentStatus(),
             $request->perPage(),
             $request->sort(),
-            $request->direction()
+            $request->direction(),
+            $request->overdueOnly()
         );
 
         return $this->successResponse([

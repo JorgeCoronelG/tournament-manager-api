@@ -57,7 +57,7 @@ interface TournamentServiceInterface extends BaseServiceInterface
     /**
      * Solo avanza un paso: planeación → en curso → finalizado; cualquier otra transición: 422.
      */
-    public function changeStatus(Tournament $tournament, TournamentStatus $status, ?int $leaguePlanId = null): Tournament;
+    public function changeStatus(Tournament $tournament, TournamentStatus $status, ?int $leaguePlanId = null, bool $ignoreBilling = false): Tournament;
 
     /**
      * Baja lógica, solo en planeación (422 en otro estado).

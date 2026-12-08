@@ -78,6 +78,8 @@ class LeagueBillingTest extends TestCase
             'amount' => 199.5,
             'payment_status' => 'paid',
             'paid_on' => '2026-10-08',
+            'overdue' => false,
+            'blocked_from' => null,
         ], $response->json('data.0'));
         $response->assertJsonPath('data.1.discount', null)->assertJsonPath('data.1.paid_on', null);
 

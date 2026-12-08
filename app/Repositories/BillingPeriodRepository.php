@@ -34,11 +34,11 @@ class BillingPeriodRepository extends BaseRepository implements BillingPeriodRep
     /**
      * @param  'asc'|'desc'  $direction
      */
-    public function paginateStartingBetween(CarbonImmutable $from, CarbonImmutable $to, ?int $leagueId, ?int $tournamentId, ?PaymentStatus $status, int $perPage, ?BillingSort $sort = null, string $direction = 'asc'): LengthAwarePaginator
+    public function paginateStartingBetween(CarbonImmutable $from, CarbonImmutable $to, ?int $leagueId, ?int $tournamentId, ?PaymentStatus $status, int $perPage, ?BillingSort $sort = null, string $direction = 'asc', ?CarbonImmutable $startedUntil = null): LengthAwarePaginator
     {
         $withDeleted = fn (Relation $relation) => $relation->withoutGlobalScope(SoftDeletingScope::class);
 
-        $query = $this->startingBetween($from, $to, $leagueId, $tournamentId, $status)
+        $query = $this->startingBetween($from, $to, $leagueId, $tournamentId, $status, $startedUntil)
             ->select('billing_periods.*')
             // Solo para ordenar; incluyen las ligas y los torneos eliminados.
             ->join('leagues', 'leagues.id', '=', 'billing_periods.league_id')
@@ -82,9 +82,9 @@ class BillingPeriodRepository extends BaseRepository implements BillingPeriodRep
         }, $direction);
     }
 
-    public function totalsStartingBetween(CarbonImmutable $from, CarbonImmutable $to, ?int $leagueId, ?int $tournamentId, ?PaymentStatus $status): array
+    public function totalsStartingBetween(CarbonImmutable $from, CarbonImmutable $to, ?int $leagueId, ?int $tournamentId, ?PaymentStatus $status, ?CarbonImmutable $startedUntil = null): array
     {
-        $totals = (array) $this->startingBetween($from, $to, $leagueId, $tournamentId, $status)
+        $totals = (array) $this->startingBetween($from, $to, $leagueId, $tournamentId, $status, $startedUntil)
             ->toBase()
             ->selectRaw('count(*) as total_count, sum(amount) as amount, sum(list_price) as list_price, sum(discount_amount) as discount')
             ->first();
@@ -100,13 +100,65 @@ class BillingPeriodRepository extends BaseRepository implements BillingPeriodRep
     /**
      * @return Builder<BillingPeriod>
      */
-    private function startingBetween(CarbonImmutable $from, CarbonImmutable $to, ?int $leagueId, ?int $tournamentId, ?PaymentStatus $status): Builder
+    private function startingBetween(CarbonImmutable $from, CarbonImmutable $to, ?int $leagueId, ?int $tournamentId, ?PaymentStatus $status, ?CarbonImmutable $startedUntil): Builder
     {
         return $this->entity->newQuery()
             ->whereBetween('billing_periods.starts_on', [$from->toDateString(), $to->toDateString()])
             ->when($leagueId !== null, fn (Builder $query) => $query->where('billing_periods.league_id', $leagueId))
             ->when($tournamentId !== null, fn (Builder $query) => $query->where('billing_periods.tournament_id', $tournamentId))
-            ->when($status !== null, fn (Builder $query) => $query->where('billing_periods.payment_status', $status));
+            ->when($status !== null, fn (Builder $query) => $query->where('billing_periods.payment_status', $status))
+            ->when($startedUntil !== null, fn (Builder $query) => $query->where('billing_periods.starts_on', '<=', $startedUntil?->toDateString()));
+    }
+
+    public function oldestPendingStartByTournament(array $tournamentIds): array
+    {
+        if ($tournamentIds === []) {
+            return [];
+        }
+
+        $rows = $this->entity->newQuery()
+            ->toBase()
+            ->where('payment_status', PaymentStatus::PENDING->value)
+            ->whereIn('tournament_id', $tournamentIds)
+            ->groupBy('tournament_id')
+            ->selectRaw('tournament_id, min(starts_on) as oldest')
+            ->get();
+        $oldest = [];
+
+        foreach ($rows as $row) {
+            $row = (array) $row;
+            $oldest[(int) $row['tournament_id']] = CarbonImmutable::parse((string) $row['oldest'])->startOfDay();
+        }
+
+        return $oldest;
+    }
+
+    public function oldestPendingByLeague(int $leagueId): array
+    {
+        $rows = $this->entity->newQuery()
+            ->toBase()
+            ->join('tournaments', 'tournaments.id', '=', 'billing_periods.tournament_id')
+            ->whereNull('tournaments.deleted_at')
+            ->where('billing_periods.league_id', $leagueId)
+            ->where('billing_periods.payment_status', PaymentStatus::PENDING->value)
+            ->groupBy('tournaments.id', 'tournaments.name')
+            ->selectRaw('tournaments.id, tournaments.name, min(billing_periods.starts_on) as oldest')
+            ->orderBy('oldest')
+            ->orderBy('tournaments.name')
+            ->orderBy('tournaments.id')
+            ->get();
+        $tournaments = [];
+
+        foreach ($rows as $row) {
+            $row = (array) $row;
+            $tournaments[] = [
+                'id' => (int) $row['id'],
+                'name' => (string) $row['name'],
+                'starts_on' => CarbonImmutable::parse((string) $row['oldest'])->startOfDay(),
+            ];
+        }
+
+        return $tournaments;
     }
 
     public function findByTournament(int $tournamentId): Collection

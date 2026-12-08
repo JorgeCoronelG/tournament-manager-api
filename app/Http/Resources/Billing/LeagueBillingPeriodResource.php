@@ -10,7 +10,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * Un periodo como lo ve la liga. Los campos se listan uno a uno: del pago solo la fecha, y del ajuste solo que lo es.
  *
- * @property array{tournament: Tournament, period: PeriodData} $resource
+ * @property array{tournament: Tournament, period: PeriodData, overdue?: bool, blocked_from?: string|null} $resource
  */
 class LeagueBillingPeriodResource extends JsonResource
 {
@@ -42,6 +42,10 @@ class LeagueBillingPeriodResource extends JsonResource
             'amount' => $period->amount,
             'payment_status' => $period->paymentStatus,
             'paid_on' => $period->payment['paid_on'] ?? null,
+            // Solo los periodos guardados traen la situación de vencimiento.
+            ...(array_key_exists('overdue', $this->resource)
+                ? ['overdue' => $this->resource['overdue'], 'blocked_from' => $this->resource['blocked_from'] ?? null]
+                : []),
         ];
     }
 }

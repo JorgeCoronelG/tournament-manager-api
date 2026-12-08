@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Contracts\Services\BillingServiceInterface;
+use App\Contracts\Services\TournamentBillingAccessServiceInterface;
 use App\Core\BaseApiController;
 use App\Http\Requests\Billing\LeagueBillingRequest;
 use App\Http\Resources\Billing\BillingTournamentResource;
+use App\Http\Resources\Billing\LeagueBillingAccessResource;
 use App\Http\Resources\Billing\LeagueBillingPeriodResource;
 use App\Http\Resources\Billing\LeagueTournamentBillingResource;
 use App\Models\League;
@@ -18,7 +20,15 @@ use Illuminate\Http\Response;
  */
 class LeagueBillingController extends BaseApiController
 {
-    public function __construct(protected BillingServiceInterface $billingService) {}
+    public function __construct(
+        protected BillingServiceInterface $billingService,
+        protected TournamentBillingAccessServiceInterface $billingAccess
+    ) {}
+
+    public function access(League $league): JsonResponse
+    {
+        return $this->showOne(new LeagueBillingAccessResource($this->billingAccess->forLeague($league->id)));
+    }
 
     public function index(LeagueBillingRequest $request, League $league): JsonResponse
     {
@@ -30,7 +40,8 @@ class LeagueBillingController extends BaseApiController
             $request->paymentStatus(),
             $request->perPage(),
             $request->sort(),
-            $request->direction()
+            $request->direction(),
+            $request->overdueOnly()
         );
 
         return $this->successResponse([

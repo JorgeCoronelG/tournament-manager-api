@@ -34,6 +34,7 @@ class RepositoryServiceProvider extends ServiceProvider
         'DiscountRepositoryInterface' => 'DiscountRepository',
         'BillingPeriodRepositoryInterface' => 'BillingPeriodRepository',
         'FeedRepositoryInterface' => 'FeedRepository',
+        'SettingRepositoryInterface' => 'SettingRepository',
     ];
 
     /**

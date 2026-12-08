@@ -7,6 +7,8 @@ use App\Contracts\Repositories\LeagueRepositoryInterface;
 use App\Contracts\Repositories\TournamentRepositoryInterface;
 use App\Contracts\Services\BillingPeriodSyncServiceInterface;
 use App\Contracts\Services\BillingServiceInterface;
+use App\Contracts\Services\SettingServiceInterface;
+use App\Contracts\Services\TournamentBillingAccessServiceInterface;
 use App\Core\Enum\BillingSort;
 use App\Core\Enum\Message;
 use App\Core\Enum\PaymentStatus;
@@ -26,10 +28,12 @@ class BillingService implements BillingServiceInterface
         protected TournamentRepositoryInterface $tournamentRepository,
         protected BillingPeriodRepositoryInterface $billingPeriodRepository,
         protected BillingPeriodSyncServiceInterface $billingPeriodSync,
-        protected LeagueRepositoryInterface $leagueRepository
+        protected LeagueRepositoryInterface $leagueRepository,
+        protected TournamentBillingAccessServiceInterface $billingAccess,
+        protected SettingServiceInterface $settings
     ) {}
 
-    public function month(CarbonImmutable $month, ?int $leagueId, ?int $tournamentId, ?PaymentStatus $status, int $perPage, ?BillingSort $sort = null, string $direction = 'asc'): array
+    public function month(CarbonImmutable $month, ?int $leagueId, ?int $tournamentId, ?PaymentStatus $status, int $perPage, ?BillingSort $sort = null, string $direction = 'asc', bool $overdueOnly = false): array
     {
         $first = $month->startOfMonth();
         $last = $month->endOfMonth();
@@ -39,18 +43,23 @@ class BillingService implements BillingServiceInterface
             $this->billingPeriodSync->syncTournament($tournament);
         }
 
-        $rows = $this->billingPeriodRepository->paginateStartingBetween($first, $last, $leagueId, $tournamentId, $status, $perPage, $sort, $direction)
-            ->through(function (BillingPeriod $stored): array {
+        $graceDays = $this->settings->billingGraceDays();
+        $startedUntil = $overdueOnly ? $this->billingAccess->overdueCutoff($graceDays) : null;
+
+        $rows = $this->billingPeriodRepository->paginateStartingBetween($first, $last, $leagueId, $tournamentId, $status, $perPage, $sort, $direction, $startedUntil)
+            ->through(function (BillingPeriod $stored) use ($graceDays): array {
                 // Siempre existe: la llave foránea lo restringe y la consulta incluye los eliminados.
                 /** @var Tournament $tournament */
                 $tournament = $stored->tournament;
 
-                return ['tournament' => $tournament, 'period' => PeriodData::fromModel($stored)];
+                $period = PeriodData::fromModel($stored);
+
+                return ['tournament' => $tournament, 'period' => $period, ...$this->standing($period, $graceDays)];
             });
 
         return [
             'rows' => $rows,
-            'totals' => $this->billingPeriodRepository->totalsStartingBetween($first, $last, $leagueId, $tournamentId, $status),
+            'totals' => $this->billingPeriodRepository->totalsStartingBetween($first, $last, $leagueId, $tournamentId, $status, $startedUntil),
         ];
     }
 
@@ -112,7 +121,34 @@ class BillingService implements BillingServiceInterface
             );
         }
 
-        return ['tournament' => $tournament, 'periods' => [...$periods, ...$this->upcoming($tournament)]];
+        $graceDays = $this->settings->billingGraceDays();
+        $standings = [];
+
+        foreach ($periods as $period) {
+            $standings[(int) $period->id] = $this->standing($period, $graceDays);
+        }
+
+        return [
+            'tournament' => $tournament,
+            'periods' => [...$periods, ...$this->upcoming($tournament)],
+            'standings' => $standings,
+            'billing_access' => $this->billingAccess->forTournament($tournament),
+        ];
+    }
+
+    /**
+     * Vencimiento de un periodo guardado, igual en Gestión y en el detalle del torneo.
+     *
+     * @return array{overdue: bool, blocked_from: string|null}
+     */
+    private function standing(PeriodData $period, int $graceDays): array
+    {
+        $pending = $period->paymentStatus === PaymentStatus::PENDING;
+
+        return [
+            'overdue' => $pending && $period->startsOn->toDateString() <= $this->billingAccess->overdueCutoff($graceDays)->toDateString(),
+            'blocked_from' => $pending ? $this->billingAccess->blockedFrom($period->startsOn, $graceDays)->toDateString() : null,
+        ];
     }
 
     /**

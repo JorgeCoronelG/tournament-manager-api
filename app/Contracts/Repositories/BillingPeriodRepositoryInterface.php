@@ -29,14 +29,29 @@ interface BillingPeriodRepositoryInterface extends BaseRepositoryInterface
      * @param  'asc'|'desc'  $direction  Solo aplica a `$sort`; los desempates son siempre ascendentes.
      * @return LengthAwarePaginator<int, BillingPeriod>
      */
-    public function paginateStartingBetween(CarbonImmutable $from, CarbonImmutable $to, ?int $leagueId, ?int $tournamentId, ?PaymentStatus $status, int $perPage, ?BillingSort $sort = null, string $direction = 'asc'): LengthAwarePaginator;
+    public function paginateStartingBetween(CarbonImmutable $from, CarbonImmutable $to, ?int $leagueId, ?int $tournamentId, ?PaymentStatus $status, int $perPage, ?BillingSort $sort = null, string $direction = 'asc', ?CarbonImmutable $startedUntil = null): LengthAwarePaginator;
 
     /**
      * Sumas de todo el conjunto filtrado, en una consulta.
      *
      * @return array{total_amount: float, total_list_price: float, total_discount: float, count: int}
      */
-    public function totalsStartingBetween(CarbonImmutable $from, CarbonImmutable $to, ?int $leagueId, ?int $tournamentId, ?PaymentStatus $status): array;
+    public function totalsStartingBetween(CarbonImmutable $from, CarbonImmutable $to, ?int $leagueId, ?int $tournamentId, ?PaymentStatus $status, ?CarbonImmutable $startedUntil = null): array;
+
+    /**
+     * Inicio del periodo pendiente más antiguo de cada torneo; los que no deben nada no aparecen.
+     *
+     * @param  list<int>  $tournamentIds
+     * @return array<int, CarbonImmutable>
+     */
+    public function oldestPendingStartByTournament(array $tournamentIds): array;
+
+    /**
+     * Torneos de la liga con algún periodo pendiente, del que debe desde antes al último.
+     *
+     * @return list<array{id: int, name: string, starts_on: CarbonImmutable}>
+     */
+    public function oldestPendingByLeague(int $leagueId): array;
 
     /**
      * El periodo con la fila bloqueada; solo dentro de una transacción.

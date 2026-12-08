@@ -126,6 +126,7 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value.','
         Route::get('/billing/upcoming', [BillingController::class, 'leagueUpcoming']);
         Route::get('/billing', [LeagueBillingController::class, 'index']);
         Route::get('/billing/tournaments', [LeagueBillingController::class, 'tournaments']);
+        Route::get('/billing/access', [LeagueBillingController::class, 'access']);
 
         Route::get('/referees', [RefereeController::class, 'index']);
         Route::post('/referees', [RefereeController::class, 'store']);
@@ -149,22 +150,23 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value.','
         Route::get('/agenda/unscheduled', [AgendaController::class, 'unscheduled']);
 
         // Fuera de scopeBindings y de /tournaments/{tournament}: el servicio comprueba que el partido sea de la liga.
-        Route::patch('/matches/{match}/schedule', [MatchScheduleController::class, 'update'])->whereNumber('match');
-        Route::post('/matches/{match}/swap-schedule', [MatchScheduleController::class, 'swap'])->whereNumber('match');
-        Route::get('/matches/{match}/available-slots', [MatchScheduleController::class, 'availableSlots'])->whereNumber('match');
-        Route::get('/matches/{match}/available-referees', [MatchScheduleController::class, 'availableReferees'])->whereNumber('match');
+        Route::patch('/matches/{match}/schedule', [MatchScheduleController::class, 'update'])->whereNumber('match')->middleware('tournament.billing');
+        Route::post('/matches/{match}/swap-schedule', [MatchScheduleController::class, 'swap'])->whereNumber('match')->middleware('tournament.billing');
+        Route::get('/matches/{match}/available-slots', [MatchScheduleController::class, 'availableSlots'])->whereNumber('match')->middleware('tournament.billing');
+        Route::get('/matches/{match}/available-referees', [MatchScheduleController::class, 'availableReferees'])->whereNumber('match')->middleware('tournament.billing');
 
-        Route::scopeBindings()->group(function (): void {
+        // tournament.billing: un torneo suspendido por pagos solo deja ver, ver su facturación y finalizarlo.
+        Route::middleware('tournament.billing')->scopeBindings()->group(function (): void {
             Route::get('/tournaments', [TournamentController::class, 'index']);
             // Antes de /tournaments/{tournament}: "history" no es un id.
             Route::get('/tournaments/history', [TournamentController::class, 'history']);
             Route::get('/tournaments/history/years', [TournamentController::class, 'historyYears']);
             Route::post('/tournaments', [TournamentController::class, 'store']);
-            Route::get('/tournaments/{tournament}', [TournamentController::class, 'show']);
-            Route::get('/tournaments/{tournament}/billing', [LeagueBillingController::class, 'show']);
+            Route::get('/tournaments/{tournament}', [TournamentController::class, 'show'])->withoutMiddleware('tournament.billing');
+            Route::get('/tournaments/{tournament}/billing', [LeagueBillingController::class, 'show'])->withoutMiddleware('tournament.billing');
             Route::get('/tournaments/{tournament}/summary', [TournamentController::class, 'summary']);
             Route::put('/tournaments/{tournament}', [TournamentController::class, 'update']);
-            Route::patch('/tournaments/{tournament}/status', [TournamentController::class, 'updateStatus']);
+            Route::patch('/tournaments/{tournament}/status', [TournamentController::class, 'updateStatus'])->name('leagues.tournaments.status');
             Route::delete('/tournaments/{tournament}', [TournamentController::class, 'destroy']);
 
             // assignments y random-assignment antes de /{group}: si no, se tomarían como el id de un grupo.

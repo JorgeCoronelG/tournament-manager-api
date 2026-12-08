@@ -2,13 +2,14 @@
 
 namespace App\Http\Resources\Billing;
 
+use App\Data\Billing\BillingAccessData;
 use App\Data\Billing\PeriodData;
 use App\Models\Tournament;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * @property array{tournament: Tournament, periods: list<PeriodData>} $resource
+ * @property array{tournament: Tournament, periods: list<PeriodData>, standings: array<int, array{overdue: bool, blocked_from: string|null}>, billing_access: BillingAccessData} $resource
  */
 class TournamentBillingResource extends JsonResource
 {
@@ -34,7 +35,10 @@ class TournamentBillingResource extends JsonResource
             'started_count' => $started->count(),
             'total_amount_to_date' => round(array_sum($started->map(fn (PeriodData $period): float => $period->amount)->all()), 2),
             'next_period' => $next === null ? null : ['starts_on' => $next->startsOn->toDateString(), 'amount' => $next->amount],
-            'periods' => BillingPeriodResource::collection($periods)->resolve($request),
+            // El periodo por iniciar no está guardado: no tiene vencimiento.
+            'periods' => $periods->map(fn (PeriodData $period): array => (new BillingPeriodResource($period))->toArray($request)
+                + ($this->resource['standings'][$period->id ?? 0] ?? []))->values()->all(),
+            'billing_access' => $this->resource['billing_access']->toArray(),
         ];
     }
 }
