@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Core\Enum\DiscountDuration;
 use App\Core\Enum\Sport;
 use App\Core\Enum\TournamentGender;
 use App\Core\Enum\TournamentStatus;
 use App\Core\Traits\AdvancedFilter;
 use App\Core\Traits\Sortable;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Database\Factories\TournamentFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -84,9 +87,27 @@ class Tournament extends Model
         'tiebreakers' => 'array',
         'walkover_goals' => 'integer',
         'league_plan_id' => 'integer',
+        'plan_id' => 'integer',
         'max_teams' => 'integer',
         'monthly_price' => 'float',
+        'discount_id' => 'integer',
+        'discount_percentage' => 'float',
+        'discount_duration_type' => DiscountDuration::class,
+        'discount_duration_months' => 'integer',
+        'finished_at' => 'datetime',
     ];
+
+    /**
+     * `finished_at` se llena al guardar el paso a finalizado, venga de donde venga.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Tournament $tournament): void {
+            if ($tournament->isDirty('status') && $tournament->status === TournamentStatus::FINISHED) {
+                $tournament->finished_at ??= now();
+            }
+        });
+    }
 
     /**
      * @return BelongsTo<League, $this>
@@ -187,5 +208,53 @@ class Tournament extends Model
                 ->join('tournament_groups', 'tournament_groups.id', '=', 'brackets.group_id')
                 ->where('tournament_groups.tournament_id', $this->id)
                 ->exists();
+    }
+
+    /**
+     * Torneos facturables: con plan guardado y en curso, en liguilla o finalizados con fecha.
+     * Con `$finishedFrom`, los finalizados solo desde ese día. `isBillable()` es la misma regla para un modelo cargado.
+     *
+     * @param  Builder<Tournament>  $query
+     */
+    public function scopeBillable(Builder $query, ?CarbonInterface $finishedFrom = null): void
+    {
+        $query->whereNotNull('plan_name')
+            ->whereNotNull('monthly_price')
+            ->where(fn (Builder $statuses) => $statuses
+                ->whereIn('status', [TournamentStatus::IN_PROGRESS, TournamentStatus::PLAYOFFS])
+                ->orWhere(fn (Builder $finished) => $finished
+                    ->where('status', TournamentStatus::FINISHED)
+                    ->whereNotNull('finished_at')
+                    ->when($finishedFrom !== null, fn (Builder $since) => $since->where('finished_at', '>=', $finishedFrom?->toImmutable()->startOfDay()))));
+    }
+
+    /**
+     * Facturable: con plan guardado y en curso, en liguilla o finalizado con fecha de finalización.
+     */
+    public function isBillable(): bool
+    {
+        return $this->plan_name !== null
+            && $this->monthly_price !== null
+            && ($this->status === TournamentStatus::IN_PROGRESS
+                || $this->status === TournamentStatus::PLAYOFFS
+                || ($this->status === TournamentStatus::FINISHED && $this->finished_at !== null));
+    }
+
+    /**
+     * El {period} anidado en la ruta de un torneo se busca en sus periodos de facturación.
+     *
+     * @param  string  $childType
+     */
+    protected function childRouteBindingRelationshipName($childType): string
+    {
+        return $childType === 'period' ? 'billingPeriods' : parent::childRouteBindingRelationshipName($childType);
+    }
+
+    /**
+     * @return HasMany<BillingPeriod, $this>
+     */
+    public function billingPeriods(): HasMany
+    {
+        return $this->hasMany(BillingPeriod::class);
     }
 }

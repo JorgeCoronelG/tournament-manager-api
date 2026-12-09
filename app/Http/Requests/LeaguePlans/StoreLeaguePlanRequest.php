@@ -6,7 +6,7 @@ use App\Models\LeaguePlan;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Que el plan esté activo lo valida LeaguePlanService.
+ * Que el plan y el descuento estén activos lo valida LeaguePlanService.
  */
 class StoreLeaguePlanRequest extends FormRequest
 {
@@ -23,6 +23,7 @@ class StoreLeaguePlanRequest extends FormRequest
         return [
             'plan_id' => ['required', 'integer', 'exists:plans,id'],
             'quantity' => ['required', 'integer', 'between:'.LeaguePlan::MIN_QUANTITY.','.LeaguePlan::MAX_QUANTITY],
+            'discount_id' => ['nullable', 'integer', 'exists:discounts,id'],
         ];
     }
 
@@ -34,6 +35,12 @@ class StoreLeaguePlanRequest extends FormRequest
         return [
             'plan_id' => 'plan',
             'quantity' => 'cantidad',
+            'discount_id' => 'descuento',
         ];
+    }
+
+    public function discountId(): ?int
+    {
+        return $this->filled('discount_id') ? $this->integer('discount_id') : null;
     }
 }

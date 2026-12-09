@@ -52,6 +52,22 @@ make shell                       # terminal dentro del contenedor
 make help                        # lista todos los comandos
 ```
 
+## Tarea diaria de facturación
+
+`php artisan billing:generate` crea los periodos de facturación que ya iniciaron y faltan en `billing_periods`. Se puede repetir sin duplicar ni modificar lo existente.
+
+Corre solo, todos los días a las **03:00 hora de México**. Está definido en `routes/console.php` y lo ejecuta `schedule:work` dentro de la imagen de producción (programa `scheduler` de `docker/prod/supervisord.conf`), igual en staging y producción. El servidor no necesita cron.
+
+- Ejecución manual (con `-u www-data` para que los archivos que cree en `storage/` sigan siendo escribibles por la API):
+
+  ```bash
+  docker compose ... exec -u www-data api php artisan billing:generate
+  ```
+
+- Verificación: `docker compose ... exec -u www-data api php artisan schedule:list` y buscar en el log `billing:generate: N periodos nuevos, M torneos con error.`
+
+En desarrollo no hay scheduler corriendo: usar `docker compose exec app php artisan billing:generate`.
+
 ## Detener y limpiar Docker
 
 ```

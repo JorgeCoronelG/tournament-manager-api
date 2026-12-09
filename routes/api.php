@@ -3,10 +3,15 @@
 use App\Core\Enum\Role as RoleEnum;
 use App\Http\Controllers\Api\AgendaController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BillingAdjustmentController;
+use App\Http\Controllers\Api\BillingController;
+use App\Http\Controllers\Api\BillingPaymentController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\DiscountController;
 use App\Http\Controllers\Api\FeedController;
 use App\Http\Controllers\Api\FieldController;
 use App\Http\Controllers\Api\GroupController;
+use App\Http\Controllers\Api\LeagueBillingController;
 use App\Http\Controllers\Api\LeagueController;
 use App\Http\Controllers\Api\LeaguePlanController;
 use App\Http\Controllers\Api\ManagerRosterController;
@@ -118,6 +123,10 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value.','
         Route::get('/limits', [LeagueController::class, 'limits']);
         // Solo lectura para el encargado; asignar, cambiar y quitar son del superadmin (grupo de abajo).
         Route::get('/plans', [LeaguePlanController::class, 'index']);
+        Route::get('/billing/upcoming', [BillingController::class, 'leagueUpcoming']);
+        Route::get('/billing', [LeagueBillingController::class, 'index']);
+        Route::get('/billing/tournaments', [LeagueBillingController::class, 'tournaments']);
+        Route::get('/billing/access', [LeagueBillingController::class, 'access']);
 
         Route::get('/referees', [RefereeController::class, 'index']);
         Route::post('/referees', [RefereeController::class, 'store']);
@@ -141,21 +150,23 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value.','
         Route::get('/agenda/unscheduled', [AgendaController::class, 'unscheduled']);
 
         // Fuera de scopeBindings y de /tournaments/{tournament}: el servicio comprueba que el partido sea de la liga.
-        Route::patch('/matches/{match}/schedule', [MatchScheduleController::class, 'update'])->whereNumber('match');
-        Route::post('/matches/{match}/swap-schedule', [MatchScheduleController::class, 'swap'])->whereNumber('match');
-        Route::get('/matches/{match}/available-slots', [MatchScheduleController::class, 'availableSlots'])->whereNumber('match');
-        Route::get('/matches/{match}/available-referees', [MatchScheduleController::class, 'availableReferees'])->whereNumber('match');
+        Route::patch('/matches/{match}/schedule', [MatchScheduleController::class, 'update'])->whereNumber('match')->middleware('tournament.billing');
+        Route::post('/matches/{match}/swap-schedule', [MatchScheduleController::class, 'swap'])->whereNumber('match')->middleware('tournament.billing');
+        Route::get('/matches/{match}/available-slots', [MatchScheduleController::class, 'availableSlots'])->whereNumber('match')->middleware('tournament.billing');
+        Route::get('/matches/{match}/available-referees', [MatchScheduleController::class, 'availableReferees'])->whereNumber('match')->middleware('tournament.billing');
 
-        Route::scopeBindings()->group(function (): void {
+        // tournament.billing: un torneo suspendido por pagos solo deja ver, ver su facturación y finalizarlo.
+        Route::middleware('tournament.billing')->scopeBindings()->group(function (): void {
             Route::get('/tournaments', [TournamentController::class, 'index']);
             // Antes de /tournaments/{tournament}: "history" no es un id.
             Route::get('/tournaments/history', [TournamentController::class, 'history']);
             Route::get('/tournaments/history/years', [TournamentController::class, 'historyYears']);
             Route::post('/tournaments', [TournamentController::class, 'store']);
-            Route::get('/tournaments/{tournament}', [TournamentController::class, 'show']);
+            Route::get('/tournaments/{tournament}', [TournamentController::class, 'show'])->withoutMiddleware('tournament.billing');
+            Route::get('/tournaments/{tournament}/billing', [LeagueBillingController::class, 'show'])->withoutMiddleware('tournament.billing');
             Route::get('/tournaments/{tournament}/summary', [TournamentController::class, 'summary']);
             Route::put('/tournaments/{tournament}', [TournamentController::class, 'update']);
-            Route::patch('/tournaments/{tournament}/status', [TournamentController::class, 'updateStatus']);
+            Route::patch('/tournaments/{tournament}/status', [TournamentController::class, 'updateStatus'])->name('leagues.tournaments.status');
             Route::delete('/tournaments/{tournament}', [TournamentController::class, 'destroy']);
 
             // assignments y random-assignment antes de /{group}: si no, se tomarían como el id de un grupo.
@@ -285,4 +296,29 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value])->
     Route::put('/plans/{plan}', [PlanController::class, 'update'])->whereNumber('plan');
     Route::patch('/plans/{plan}/status', [PlanController::class, 'updateStatus'])->whereNumber('plan');
     Route::post('/plans/{plan}/duplicate', [PlanController::class, 'duplicate'])->whereNumber('plan');
+
+    // Catálogo de descuentos: sin DELETE, solo se desactivan.
+    Route::get('/discounts', [DiscountController::class, 'index']);
+    Route::post('/discounts', [DiscountController::class, 'store']);
+    Route::get('/discounts/{discount}', [DiscountController::class, 'show'])->whereNumber('discount');
+    Route::put('/discounts/{discount}', [DiscountController::class, 'update'])->whereNumber('discount');
+    Route::patch('/discounts/{discount}/status', [DiscountController::class, 'updateStatus'])->whereNumber('discount');
+    Route::post('/discounts/{discount}/duplicate', [DiscountController::class, 'duplicate'])->whereNumber('discount');
+
+    // Facturación informativa: se calcula al consultar, no cobra ni guarda nada.
+    Route::get('/billing', [BillingController::class, 'index']);
+    Route::get('/billing/leagues', [BillingController::class, 'leagues']);
+    Route::get('/billing/tournaments', [BillingController::class, 'tournaments']);
+    Route::get('/billing/upcoming', [BillingController::class, 'upcoming']);
+    Route::get('/tournaments/{tournament}/billing', [BillingController::class, 'show'])->whereNumber('tournament');
+
+    // Ajuste manual del descuento de un periodo guardado; el periodo de otro torneo responde 404.
+    Route::scopeBindings()->prefix('/tournaments/{tournament}/billing/periods/{period}/adjustment')->whereNumber(['tournament', 'period'])->group(function (): void {
+        Route::put('/', [BillingAdjustmentController::class, 'update']);
+        Route::delete('/', [BillingAdjustmentController::class, 'destroy']);
+    });
+
+    Route::post('/billing/payments', [BillingPaymentController::class, 'store']);
+    Route::delete('/tournaments/{tournament}/billing/periods/{period}/payment', [BillingPaymentController::class, 'destroy'])
+        ->whereNumber(['tournament', 'period'])->scopeBindings();
 });

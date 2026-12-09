@@ -20,16 +20,20 @@ interface LeaguePlanServiceInterface extends BaseServiceInterface
     public function findByLeague(League $league): Collection;
 
     /**
-     * Asigna un plan activo a la liga copiando su nombre, tope y precio.
+     * Asigna un plan activo a la liga copiando su nombre, tope y precio y, si se indica, las condiciones de un
+     * descuento activo.
      *
      * @throws CustomErrorException
      */
-    public function assign(League $league, int $planId, int $quantity, User $actor): LeaguePlan;
+    public function assign(League $league, int $planId, int $quantity, User $actor, ?int $discountId = null): LeaguePlan;
 
     /**
+     * Cambia la cantidad (null la conserva) y, con `$changeDiscount`, el descuento (null lo quita). Reenviar el mismo
+     * descuento no cambia nada; uno distinto reinicia los usos. Los torneos ya activados no cambian.
+     *
      * @throws CustomErrorException
      */
-    public function changeQuantity(LeaguePlan $leaguePlan, int $quantity): LeaguePlan;
+    public function change(LeaguePlan $leaguePlan, ?int $quantity, bool $changeDiscount, ?int $discountId): LeaguePlan;
 
     /**
      * @throws CustomErrorException

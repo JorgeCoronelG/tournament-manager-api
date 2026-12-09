@@ -8,6 +8,7 @@ use App\Http\Middleware\LeagueAccess;
 use App\Http\Middleware\Permission;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\RedirectIfAuthenticated;
+use App\Http\Middleware\TournamentBilling;
 use App\Http\Middleware\TrimStrings;
 use App\Http\Middleware\TrustProxies;
 use App\Http\Middleware\ValidateSignature;
@@ -92,6 +93,7 @@ class Kernel extends HttpKernel
         Permission::class,
         SubstituteBindings::class,
         LeagueAccess::class,
+        TournamentBilling::class,
         ThrottleRequests::class,
         ThrottleRequestsWithRedis::class,
         Authorize::class,
@@ -117,6 +119,7 @@ class Kernel extends HttpKernel
         'precognitive' => HandlePrecognitiveRequests::class,
         'signed' => ValidateSignature::class,
         'throttle' => ThrottleRequests::class,
+        'tournament.billing' => TournamentBilling::class,
         'verified' => EnsureEmailIsVerified::class,
     ];
 }

@@ -13,6 +13,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class TournamentHistoryResource extends JsonResource
 {
+    use IncludesBillingAccess;
+
     /**
      * @return array<string, mixed>
      */
@@ -25,6 +27,7 @@ class TournamentHistoryResource extends JsonResource
             'end_date' => $this->resource->getAttribute('end_date'),
             'teams_count' => $this->resource->getAttributeValue('teams_count'),
             'playoffs_count' => $this->resource->getAttributeValue('playoffs_count'),
+            'billing_access' => $this->billingAccess($this->resource)->toArray(),
         ];
     }
 }
