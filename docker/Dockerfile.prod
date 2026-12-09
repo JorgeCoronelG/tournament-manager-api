@@ -25,6 +25,13 @@ WORKDIR /var/www/html
 COPY --from=vendor /app .
 RUN chown -R www-data:www-data storage bootstrap/cache
 
+# El entrypoint repara los permisos de storage en cada arranque (storage es un volumen) y hace exec de supervisord.
+# Los comandos artisan manuales deben ejecutarse con docker exec -u www-data, para no dejar archivos de root en el volumen.
+COPY docker/prod/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
 EXPOSE 80
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 
 CMD ["/usr/bin/supervisord", "-n", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
