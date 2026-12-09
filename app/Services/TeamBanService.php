@@ -9,6 +9,7 @@ use App\Contracts\Repositories\TeamRepositoryInterface;
 use App\Contracts\Services\RegistrationChangeServiceInterface;
 use App\Contracts\Services\RegistrationServiceInterface;
 use App\Contracts\Services\TeamBanServiceInterface;
+use App\Contracts\Services\TournamentBillingAccessServiceInterface;
 use App\Core\Enum\TeamStatus;
 use App\Core\Enum\TournamentStatus;
 use App\Models\Team;
@@ -28,10 +29,13 @@ class TeamBanService implements TeamBanServiceInterface
         protected RegistrationChangeServiceInterface $changeService,
         protected MatchRepositoryInterface $matchRepository,
         protected RosterRepositoryInterface $rosterRepository,
+        protected TournamentBillingAccessServiceInterface $billingAccess,
     ) {}
 
-    public function preview(Team $team): array
+    public function preview(Team $team, bool $ignoreBilling = false): array
     {
+        $this->assertBillingAllows($team, $ignoreBilling);
+
         $items = [];
 
         foreach ($this->registrationRepository->activeOfTeam($team->id) as $registration) {
@@ -64,8 +68,10 @@ class TeamBanService implements TeamBanServiceInterface
         ];
     }
 
-    public function ban(Team $team, string $reason, int $userId): array
+    public function ban(Team $team, string $reason, int $userId, bool $ignoreBilling = false): array
     {
+        $this->assertBillingAllows($team, $ignoreBilling);
+
         $effects = ['removed_tournaments' => 0, 'withdrawn_tournaments' => 0, 'pending_matches' => 0, 'players_released' => 0];
 
         if ($team->status === TeamStatus::BANNED) {
@@ -100,6 +106,28 @@ class TeamBanService implements TeamBanServiceInterface
         });
 
         return ['team' => $team->load('manager'), 'effects' => $effects];
+    }
+
+    /**
+     * Vetar da de baja al equipo de sus torneos: no se permite si alguno de los afectados está suspendido por pagos.
+     */
+    private function assertBillingAllows(Team $team, bool $ignoreBilling): void
+    {
+        if ($ignoreBilling) {
+            return;
+        }
+
+        $affected = [];
+
+        foreach ($this->registrationRepository->activeOfTeam($team->id) as $registration) {
+            $tournament = $registration->tournament;
+
+            if ($tournament !== null && $this->actionFor($tournament->status) !== null) {
+                $affected[] = $tournament;
+            }
+        }
+
+        $this->billingAccess->assertNoneSuspended($affected);
     }
 
     /**

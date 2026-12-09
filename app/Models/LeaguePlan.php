@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Core\Enum\DiscountDuration;
 use App\Core\Enum\TournamentStatus;
 use Database\Factories\LeaguePlanFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -29,6 +30,11 @@ class LeaguePlan extends Model
     protected $fillable = ['plan_id', 'quantity', 'plan_name', 'max_teams', 'monthly_price'];
 
     /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['discount_uses' => 0];
+
+    /**
      * @var array<string, string>
      */
     protected $casts = [
@@ -38,7 +44,20 @@ class LeaguePlan extends Model
         'max_teams' => 'integer',
         'monthly_price' => 'float',
         'created_by' => 'integer',
+        'discount_id' => 'integer',
+        'discount_percentage' => 'float',
+        'discount_duration_type' => DiscountDuration::class,
+        'discount_duration_months' => 'integer',
+        'discount_uses' => 'integer',
     ];
+
+    /**
+     * El descuento se consume una sola vez por lugar del plan.
+     */
+    public function hasDiscountAvailable(): bool
+    {
+        return $this->discount_name !== null && $this->discount_uses < $this->quantity;
+    }
 
     /**
      * Torneos en curso o en liguilla activados con este plan. Los listados lo precargan con

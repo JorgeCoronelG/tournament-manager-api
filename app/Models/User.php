@@ -152,6 +152,11 @@ class User extends Authenticatable
         return $this->hasMany(PushToken::class);
     }
 
+    public function isSuperAdmin(): bool
+    {
+        return $this->roles->contains('id', RoleEnum::SUPERADMIN->value);
+    }
+
     /**
      * Si alguno de sus roles puede iniciar sesión en el cliente (ver Role::allowedForClient()).
      */

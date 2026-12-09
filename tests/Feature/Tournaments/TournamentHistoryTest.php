@@ -57,7 +57,7 @@ class TournamentHistoryTest extends TestCase
         $response = $this->getJson("/api/leagues/{$league->id}/tournaments/history", $header)->assertOk()->assertJsonPath('meta.total', 2);
 
         $this->assertSame([$new->id, $old->id], $response->json('data.*.id'));
-        $this->assertSame(['id', 'name', 'start_date', 'end_date', 'teams_count', 'playoffs_count'], array_keys($response->json('data.0')));
+        $this->assertSame(['id', 'name', 'start_date', 'end_date', 'teams_count', 'playoffs_count', 'billing_access'], array_keys($response->json('data.0')));
         $this->assertNull($response->json('data.0.end_date'));
     }
 

@@ -7,7 +7,10 @@ use App\Core\BaseRepository;
 use App\Core\Classes\ListQuery;
 use App\Core\Enum\LeagueStatus;
 use App\Models\League;
+use App\Models\Tournament;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
@@ -58,5 +61,19 @@ class LeagueRepository extends BaseRepository implements LeagueRepositoryInterfa
     public function countByAdmin(int $adminUserId): int
     {
         return $this->entity->newQuery()->where('admin_user_id', $adminUserId)->count();
+    }
+
+    public function findWithBillableTournaments(): Collection
+    {
+        return $this->entity->newQuery()
+            // Una liga eliminada conserva lo facturable de sus torneos.
+            ->withoutGlobalScope(SoftDeletingScope::class)
+            ->whereHas('tournaments', function (Builder $tournaments): void {
+                /** @var Builder<Tournament> $tournaments */
+                $tournaments->billable();
+            })
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get();
     }
 }

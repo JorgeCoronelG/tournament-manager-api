@@ -75,6 +75,16 @@ class ActivateWithPlanTest extends TestCase
         $this->assertDatabaseHas('tournaments', ['id' => $tournament->id, 'status' => 'planning', 'league_plan_id' => null, 'plan_name' => null]);
     }
 
+    public function test_activating_saves_the_catalog_plan_without_exposing_it(): void
+    {
+        $leaguePlan = $this->leaguePlan();
+        $tournament = $this->tournament();
+
+        $this->activate($tournament, $leaguePlan)->assertOk()->assertJsonMissingPath('plan_id');
+
+        $this->assertSame($leaguePlan->plan_id, $tournament->fresh()->plan_id);
+    }
+
     public function test_activating_saves_the_plan_and_a_copy_of_its_terms(): void
     {
         $leaguePlan = $this->leaguePlan(['plan_name' => 'Básico', 'max_teams' => 8, 'monthly_price' => 249.5]);

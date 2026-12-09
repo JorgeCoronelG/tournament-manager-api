@@ -26,14 +26,22 @@ class LeaguePlanController extends BaseApiController
     {
         /** @var User $actor */
         $actor = $request->user();
-        $leaguePlan = $this->leaguePlanService->assign($league, $request->integer('plan_id'), $request->integer('quantity'), $actor);
+        $leaguePlan = $this->leaguePlanService->assign(
+            $league,
+            $request->integer('plan_id'),
+            $request->integer('quantity'),
+            $actor,
+            $request->discountId()
+        );
 
         return $this->showOne(new LeaguePlanResource($leaguePlan), Response::HTTP_CREATED);
     }
 
     public function update(UpdateLeaguePlanRequest $request, League $league, LeaguePlan $leaguePlan): JsonResponse
     {
-        return $this->showOne(new LeaguePlanResource($this->leaguePlanService->changeQuantity($leaguePlan, $request->integer('quantity'))));
+        $leaguePlan = $this->leaguePlanService->change($leaguePlan, $request->quantity(), $request->has('discount_id'), $request->discountId());
+
+        return $this->showOne(new LeaguePlanResource($leaguePlan));
     }
 
     public function destroy(League $league, LeaguePlan $leaguePlan): Response

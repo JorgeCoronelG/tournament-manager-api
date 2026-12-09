@@ -17,7 +17,7 @@ interface TeamBanServiceInterface
      *
      * @return array{tournaments: list<array{tournament_id: int, name: string, status: string, action: string, pending_matches: int, players_released: int}>, totals: array{removed_tournaments: int, withdrawn_tournaments: int, pending_matches: int, players_released: int}}
      */
-    public function preview(Team $team): array;
+    public function preview(Team $team, bool $ignoreBilling = false): array;
 
     /**
      * Veta al equipo con su motivo y, en una sola transacción, quita sus inscripciones activas de los torneos en
@@ -29,5 +29,5 @@ interface TeamBanServiceInterface
      *
      * @throws CustomErrorException
      */
-    public function ban(Team $team, string $reason, int $userId): array;
+    public function ban(Team $team, string $reason, int $userId, bool $ignoreBilling = false): array;
 }

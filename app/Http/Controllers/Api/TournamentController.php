@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Contracts\Services\TournamentBillingAccessServiceInterface;
 use App\Contracts\Services\TournamentServiceInterface;
 use App\Contracts\Services\TournamentSummaryServiceInterface;
 use App\Core\BaseApiController;
@@ -25,6 +26,7 @@ class TournamentController extends BaseApiController
     public function __construct(
         protected TournamentServiceInterface $tournamentService,
         protected TournamentSummaryServiceInterface $summaryService,
+        protected TournamentBillingAccessServiceInterface $billingAccess,
     ) {}
 
     public function index(Request $request, League $league): JsonResponse
@@ -41,6 +43,8 @@ class TournamentController extends BaseApiController
             $this->parseStatuses($request, 'exclude_status')
         );
 
+        $this->billingAccess->attach($tournaments->items());
+
         return $this->showAll(TournamentResource::collection($tournaments));
     }
 
@@ -53,6 +57,8 @@ class TournamentController extends BaseApiController
             $this->parseYear($request),
             $listQuery->perPage
         );
+
+        $this->billingAccess->attach($tournaments->items());
 
         return $this->showAll(TournamentHistoryResource::collection($tournaments));
     }
@@ -90,7 +96,12 @@ class TournamentController extends BaseApiController
     {
         $status = TournamentStatus::from($request->string('status')->toString());
 
-        return $this->showOne(new TournamentResource($this->tournamentService->changeStatus($tournament, $status, $request->leaguePlanId())));
+        return $this->showOne(new TournamentResource($this->tournamentService->changeStatus(
+            $tournament,
+            $status,
+            $request->leaguePlanId(),
+            (bool) $request->user()?->isSuperAdmin()
+        )));
     }
 
     public function destroy(League $league, Tournament $tournament): Response

@@ -126,6 +126,32 @@ class Message
 
     public const PLAN_IN_USE_LOCKED = 'Este plan ya está en uso. Para cambiar el tope o el precio, duplícalo como plan nuevo.';
 
+    public const DISCOUNT_NAME_TAKEN = 'Ya existe un descuento con ese nombre.';
+
+    public const DISCOUNT_MONTHS_NOT_ALLOWED = 'Un descuento por todo el torneo no lleva meses de duración.';
+
+    public const DISCOUNT_IN_USE_LOCKED = 'Este descuento ya está en uso. Para cambiar el porcentaje o la duración, duplícalo como descuento nuevo.';
+
+    public const DISCOUNT_INACTIVE_NOT_ASSIGNABLE = 'El descuento está inactivo y no se puede asignar.';
+
+    public const BILLING_TOURNAMENT_WITHOUT_PLAN = 'Este torneo todavía no tiene un plan asignado.';
+
+    public const BILLING_FILTER_TOURNAMENT_NOT_BILLABLE = 'El torneo elegido no existe o no es facturable.';
+
+    public const BILLING_FILTER_TOURNAMENT_OTHER_LEAGUE = 'El torneo elegido no pertenece a la liga elegida.';
+
+    public const BILLING_TOURNAMENT_WITHOUT_FINISH_DATE = 'Este torneo no tiene fecha de finalización registrada, así que no se factura.';
+
+    public const BILLING_PERIOD_PAID_NOT_ADJUSTABLE = 'Este periodo ya está pagado, así que no se puede cambiar su descuento.';
+
+    public const BILLING_PERIOD_NOT_ADJUSTED = 'Este periodo no tiene un ajuste manual que quitar.';
+
+    public const BILLING_PAYMENT_PERIODS_NOT_PENDING = 'Solo se pueden marcar como pagados los periodos pendientes. No se marcó ninguno.';
+
+    public const BILLING_TOURNAMENT_SUSPENDED = 'Este torneo está suspendido por pagos pendientes. Contacta a Velto para reactivarlo.';
+
+    public const BILLING_PERIOD_NOT_PAID = 'Este periodo no está pagado, así que no hay pago que deshacer.';
+
     public const TOURNAMENT_SPORT_LOCKED = 'No se puede cambiar el deporte de un torneo con equipos inscritos.';
 
     public const TEAM_SPORT_LOCKED = 'No se puede cambiar el deporte de un equipo con inscripciones activas.';
@@ -473,6 +499,11 @@ class Message
     public static function getMessageMaxRosterBelowCurrent(int $max, string $team, int $players): string
     {
         return "No se puede fijar el máximo en {$max}: el equipo «{$team}» ya tiene {$players} jugadores (activos y pendientes).";
+    }
+
+    public static function getMessageBillingOverdueActivation(string $tournament): string
+    {
+        return "No puedes activar torneos mientras el torneo {$tournament} tenga pagos pendientes vencidos. Contacta a Velto para reactivarlo.";
     }
 
     public static function getMessageInvalidTournamentTransition(string $from, string $to): string

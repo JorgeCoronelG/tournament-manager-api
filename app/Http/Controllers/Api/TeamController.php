@@ -72,7 +72,7 @@ class TeamController extends BaseApiController
         $status = TeamStatus::from($request->string('status')->toString());
 
         if ($status === TeamStatus::BANNED) {
-            $result = $this->teamBanService->ban($team, $request->reason(), (int) $request->user()?->id);
+            $result = $this->teamBanService->ban($team, $request->reason(), (int) $request->user()?->id, (bool) $request->user()?->isSuperAdmin());
 
             return $this->successResponse((new TeamResource($result['team']))->resolve() + ['ban_effects' => $result['effects']], Response::HTTP_OK);
         }
@@ -80,9 +80,9 @@ class TeamController extends BaseApiController
         return $this->showOne(new TeamResource($this->teamService->changeStatus($team, $status)));
     }
 
-    public function banPreview(League $league, Team $team): JsonResponse
+    public function banPreview(Request $request, League $league, Team $team): JsonResponse
     {
-        return $this->successResponse($this->teamBanService->preview($team), Response::HTTP_OK);
+        return $this->successResponse($this->teamBanService->preview($team, (bool) $request->user()?->isSuperAdmin()), Response::HTTP_OK);
     }
 
     public function destroy(League $league, Team $team): Response
