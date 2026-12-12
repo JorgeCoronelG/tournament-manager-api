@@ -49,6 +49,7 @@ class ServiceLogicServiceProvider extends ServiceProvider
         'LogoProcessorInterface' => 'LogoImageProcessor',
         'PhotoProcessorInterface' => 'PhotoImageProcessor',
         'SignupServiceInterface' => 'SignupService',
+        'ProfileServiceInterface' => 'ProfileService',
         'FeedServiceInterface' => 'FeedService',
         'PlayerProfileServiceInterface' => 'PlayerProfileService',
         'ManagerTeamSummaryServiceInterface' => 'ManagerTeamSummaryService',
