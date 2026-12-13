@@ -40,6 +40,11 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perHour(10)->by('register:'.$request->ip());
         });
 
+        // Más holgado que el registro: el jugador puede corregir sus datos varias veces antes de la selfie.
+        RateLimiter::for('register-check', function (Request $request) {
+            return Limit::perMinute(20)->by('register-check:'.$request->ip());
+        });
+
         RateLimiter::for('forgot-password', function (Request $request) {
             return Limit::perMinute(5)->by($request->string('email').'|'.$request->ip());
         });
