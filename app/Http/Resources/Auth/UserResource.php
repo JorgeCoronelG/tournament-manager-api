@@ -28,6 +28,8 @@ class UserResource extends JsonResource
             'photo_url' => $this->resource->photo_url,
             // Solo los jugadores tienen fecha de nacimiento (players.birth_date); el perfil de la app la muestra.
             'birth_date' => $this->resource->player?->birth_date?->toDateString(),
+            // Rama del jugador (male/female): la app la usa para decir "Jugadora", "Delegada"...
+            'gender' => $this->resource->player?->gender?->value,
             'roles' => $this->roles(),
         ];
     }
