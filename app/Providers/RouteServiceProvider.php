@@ -53,6 +53,10 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->string('email').'|'.$request->ip());
         });
 
+        RateLimiter::for('update-profile', function (Request $request) {
+            return Limit::perMinute(10)->by('update-profile:'.($request->user()?->id ?: $request->ip()));
+        });
+
         RateLimiter::for('change-password', function (Request $request) {
             return Limit::perMinute(6)->by($request->user()?->id ?: $request->ip());
         });

@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\PlayerController;
 use App\Http\Controllers\Api\PlayerProfileController;
 use App\Http\Controllers\Api\PlayerRosterRequestController;
 use App\Http\Controllers\Api\PlayoffController;
+use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\PushTokenController;
 use App\Http\Controllers\Api\RefereeController;
 use App\Http\Controllers\Api\RefereeMatchController;
@@ -68,6 +69,10 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/user', [AuthController::class, 'me']);
 
     Route::put('/user/password', [AuthController::class, 'changePassword'])->middleware('throttle:change-password');
+
+    // App móvil, Mi perfil: editar el celular y cambiar la foto (selfie). Responden como GET /user.
+    Route::patch('/user', [ProfileController::class, 'update'])->middleware('throttle:update-profile');
+    Route::post('/user/photo', [ProfileController::class, 'updatePhoto'])->middleware('throttle:update-profile');
 
     // App móvil: delegado o árbitro que también quiere jugar (teléfono, fecha, rama y selfie).
     Route::post('/user/player-profile', [SignupController::class, 'becomePlayer'])
