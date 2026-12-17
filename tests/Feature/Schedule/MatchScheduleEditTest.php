@@ -156,7 +156,7 @@ class MatchScheduleEditTest extends TestCase
         $response = $this->schedule($second, ['match_datetime' => '2026-11-07 08:30:00', 'field_id' => $this->fieldB->id, 'referee_user_id' => $this->referee->id])
             ->assertUnprocessable()->assertJsonPath('error.code', 'referee_conflict');
         $this->assertStringContainsString('El árbitro ya está asignado a', (string) $response->json('error.message'));
-        $this->assertMatchesRegularExpression('/\(Sáb 07\/11, 8:00 a\.m\.\)/u', (string) $response->json('error.message'));
+        $this->assertMatchesRegularExpression('/\(Sáb 7 nov, 8:00 a\.m\.\)/u', (string) $response->json('error.message'));
 
         $this->schedule($second, ['match_datetime' => '2026-11-07 09:00:00', 'field_id' => $this->fieldA->id, 'referee_user_id' => $this->referee->id])->assertOk();
     }

@@ -11,6 +11,7 @@ use App\Core\Enum\Message;
 use App\Core\Enum\TournamentStatus;
 use App\Exceptions\CustomErrorException;
 use App\Helpers\ScheduleCapacity;
+use App\Helpers\ShortDate;
 use App\Models\GameMatch;
 use App\Models\League;
 use App\Models\Registration;
@@ -559,12 +560,12 @@ class MatchScheduleService implements MatchScheduleServiceInterface
     }
 
     /**
-     * «Toros vs Tigres (Sáb 07/11, 8:00 a.m.)»
+     * «Toros vs Tigres (Sáb 7 nov, 8:00 a.m.)»
      */
     private function describe(GameMatch $match): string
     {
         $at = $match->match_datetime;
-        $when = $at === null ? '' : ' ('.self::WEEKDAYS[$at->dayOfWeek].' '.$at->format('d/m').', '.$at->format('g:i').' '.($at->format('A') === 'AM' ? 'a.m.' : 'p.m.').')';
+        $when = $at === null ? '' : ' ('.self::WEEKDAYS[$at->dayOfWeek].' '.ShortDate::format($at).', '.$at->format('g:i').' '.($at->format('A') === 'AM' ? 'a.m.' : 'p.m.').')';
 
         return ($match->home->team->name ?? '?').' vs '.($match->away->team->name ?? '?').$when;
     }
