@@ -177,7 +177,7 @@ class PlayoffScheduleTest extends TestCase
         $this->generate()->assertOk()
             ->assertJsonPath('scheduled', 4)
             ->assertJsonPath('unscheduled', 2)
-            ->assertJsonPath('warnings.0.message', 'Faltan 2 espacios el 07/11 para Semifinal.');
+            ->assertJsonPath('warnings.0.message', 'Faltan 2 espacios el 7 nov para Semifinal.');
 
         $this->assertSame(2, $this->playoffMatches()->whereNull('match_datetime')->count());
     }
@@ -190,7 +190,7 @@ class PlayoffScheduleTest extends TestCase
         $this->generate()->assertOk()->assertJsonPath('scheduled', 0)->assertJsonPath('unscheduled', 6);
 
         $capacity = $this->getJson($this->api('schedule-config/capacity'), $this->header)->assertOk();
-        $this->assertContains('No hay ventanas configuradas para el sábado 07/11.', array_column((array) $capacity->json('playoff_warnings'), 'message'));
+        $this->assertContains('No hay ventanas configuradas para el sábado 7 nov.', array_column((array) $capacity->json('playoff_warnings'), 'message'));
         $this->assertSame(['Semifinal', 'Semifinal', 'Final', 'Final'], array_column((array) $capacity->json('playoff_rounds'), 'round_name'));
     }
 
@@ -376,7 +376,7 @@ class PlayoffScheduleTest extends TestCase
         $this->assertSame(2, $rounds[0]['slots_available']);
         $this->assertSame(0, $rounds[0]['deficit']);
         $this->assertSame(0, $rounds[1]['slots_available']);
-        $this->assertSame(['Faltan 2 espacios el 03/02 para Semifinal.', 'No hay ventanas configuradas para el sábado 06/02.', 'No hay ventanas configuradas para el sábado 06/02.'], array_column((array) $response->json('playoff_warnings'), 'message'));
+        $this->assertSame(['Faltan 2 espacios el 3 feb para Semifinal.', 'No hay ventanas configuradas para el sábado 6 feb.', 'No hay ventanas configuradas para el sábado 6 feb.'], array_column((array) $response->json('playoff_warnings'), 'message'));
 
         GameMatch::query()->whereNull('tie_id')->orderBy('id')->firstOrFail()->forceFill(['match_datetime' => '2027-01-31 10:00:00'])->save();
         $response = $this->postJson($this->api('schedule-config/capacity'), $body, $this->header)->assertOk()->assertJsonPath('playoff_min_start_date', '2027-02-01');
@@ -421,6 +421,6 @@ class PlayoffScheduleTest extends TestCase
 
         $body['windows'][0]['weekday'] = 3;
         $warnings = $this->postJson($this->api('schedule-config/capacity'), $body, $this->header)->assertOk()->json('playoff_warnings');
-        $this->assertContains('No hay ventanas configuradas para el sábado 07/11.', array_column((array) $warnings, 'message'));
+        $this->assertContains('No hay ventanas configuradas para el sábado 7 nov.', array_column((array) $warnings, 'message'));
     }
 }
