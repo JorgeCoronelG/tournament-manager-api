@@ -13,6 +13,7 @@ use App\Core\Enum\Message;
 use App\Core\Enum\TournamentStatus;
 use App\Exceptions\CustomErrorException;
 use App\Helpers\ScheduleCapacity;
+use App\Helpers\ShortDate;
 use App\Models\GameMatch;
 use App\Models\Tournament;
 use App\Models\TournamentGroup;
@@ -314,7 +315,7 @@ class PlayoffScheduleService implements PlayoffScheduleServiceInterface
                 'round_name' => $roundName,
                 'liguilla' => $groups->get((int) $groupId)->name ?? null,
                 'unscheduled' => $count,
-                'message' => ($count === 1 ? 'Falta 1 espacio el ' : "Faltan {$count} espacios el ").($date === '' ? 'día sin fecha' : CarbonImmutable::parse($date)->format('d/m'))." para {$roundName}.",
+                'message' => ($count === 1 ? 'Falta 1 espacio el ' : "Faltan {$count} espacios el ").($date === '' ? 'día sin fecha' : ShortDate::format(CarbonImmutable::parse($date)))." para {$roundName}.",
             ];
         }
 
@@ -673,9 +674,9 @@ class PlayoffScheduleService implements PlayoffScheduleServiceInterface
             ];
 
             if (! isset($windowDays[$day->dayOfWeekIso])) {
-                $warnings[] = ['date' => $date, 'liguilla' => $row['liguilla'], 'round_name' => $row['round_name'], 'message' => 'No hay ventanas configuradas para el '.self::WEEKDAYS[$day->dayOfWeek].' '.$day->format('d/m').'.'];
+                $warnings[] = ['date' => $date, 'liguilla' => $row['liguilla'], 'round_name' => $row['round_name'], 'message' => 'No hay ventanas configuradas para el '.self::WEEKDAYS[$day->dayOfWeek].' '.ShortDate::format($day).'.'];
             } elseif ($deficit > 0) {
-                $warnings[] = ['date' => $date, 'liguilla' => $row['liguilla'], 'round_name' => $row['round_name'], 'message' => ($deficit === 1 ? 'Falta 1 espacio el ' : "Faltan {$deficit} espacios el ").$day->format('d/m')." para {$row['round_name']}."];
+                $warnings[] = ['date' => $date, 'liguilla' => $row['liguilla'], 'round_name' => $row['round_name'], 'message' => ($deficit === 1 ? 'Falta 1 espacio el ' : "Faltan {$deficit} espacios el ").ShortDate::format($day)." para {$row['round_name']}."];
             }
         }
 
