@@ -154,7 +154,8 @@ class FeedRepository implements FeedRepositoryInterface
             ->whereBetween('match_datetime', [$from, $to])
             ->whereIn('status', [MatchStatus::SCHEDULED->value, MatchStatus::PLAYED->value])
             ->pluck('match_datetime')
-            ->map(fn (mixed $value) => Carbon::parse(self::string($value))->toDateString())
+            // match_datetime viene con cast a fecha; si llega como texto también se acepta.
+            ->map(fn (mixed $value) => ($value instanceof CarbonInterface ? $value : Carbon::parse(self::string($value)))->toDateString())
             ->unique()
             ->sort()
             ->values()
