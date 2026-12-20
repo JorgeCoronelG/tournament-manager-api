@@ -65,7 +65,8 @@ class ManagerRosterController extends BaseApiController
 
         $player->user?->notify(new RosterRequestReceivedNotification(
             $registration->loadMissing('team'),
-            Tournament::query()->findOrFail($registration->tournament_id)
+            Tournament::query()->findOrFail($registration->tournament_id),
+            $roster->jersey_number
         ));
 
         return $this->showOne(new ManagerRosterResource($roster->load(['player' => fn ($player) => $player->withTrashed()->with('user')])), Response::HTTP_CREATED);

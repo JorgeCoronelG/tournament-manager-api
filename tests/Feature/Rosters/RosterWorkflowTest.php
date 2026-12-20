@@ -219,6 +219,110 @@ class RosterWorkflowTest extends TestCase
         $this->service()->requestPlayer($second, $player, 1, $secondManager);
     }
 
+    public function test_a_removed_player_cannot_be_invited_again_by_the_same_team_without_authorization(): void
+    {
+        $tournament = $this->mixedTournament();
+        $admin = $tournament->league->admin;
+        $player = $this->player();
+        [$registration, $manager] = $this->registrationWithManager($tournament);
+        $roster = $this->service()->requestPlayer($registration, $player, 1, $manager);
+        $this->service()->accept($roster, $player->user);
+        $this->service()->removePlayer($roster, $admin, 'Indisciplina');
+        $rows = DB::table('rosters')->where('player_id', $player->id)->count();
+
+        $this->assertRejected(fn () => $this->service()->requestPlayer($registration, $player, 2, $manager), Message::ROSTER_PLAYER_UNAVAILABLE);
+        $this->assertSame($rows, DB::table('rosters')->where('player_id', $player->id)->count());
+
+        $this->service()->authorizeRejoin($roster, $admin);
+        $again = $this->service()->requestPlayer($registration, $player, 2, $manager);
+        $this->assertSame(RosterStatus::ACTIVE, $this->service()->accept($again, $player->user)->status);
+    }
+
+    public function test_an_authorized_rejoin_lets_another_team_of_the_tournament_invite_and_activate_him(): void
+    {
+        $tournament = $this->mixedTournament();
+        $admin = $tournament->league->admin;
+        $player = $this->player();
+        [$first, $firstManager] = $this->registrationWithManager($tournament);
+        [$second, $secondManager] = $this->registrationWithManager($tournament);
+        $roster = $this->service()->requestPlayer($first, $player, 1, $firstManager);
+        $this->service()->accept($roster, $player->user);
+        $this->service()->removePlayer($roster, $admin, 'Indisciplina');
+        $this->service()->authorizeRejoin($roster, $admin);
+
+        $request = $this->service()->requestPlayer($second, $player, 1, $secondManager);
+        $accepted = $this->service()->accept($request, $player->user);
+
+        $this->assertSame(RosterStatus::ACTIVE, $accepted->status);
+        $this->assertSame($second->id, $accepted->registration_id);
+    }
+
+    public function test_a_removal_does_not_block_invitations_in_other_tournaments(): void
+    {
+        $tournament = $this->mixedTournament();
+        $admin = $tournament->league->admin;
+        $player = $this->player();
+        [$first, $firstManager] = $this->registrationWithManager($tournament);
+        [$elsewhere, $elsewhereManager] = $this->registrationWithManager($this->mixedTournament());
+        $roster = $this->service()->requestPlayer($first, $player, 1, $firstManager);
+        $this->service()->accept($roster, $player->user);
+        $this->service()->removePlayer($roster, $admin, 'Indisciplina');
+
+        $this->assertSame(RosterStatus::PENDING, $this->service()->requestPlayer($elsewhere, $player, 1, $elsewhereManager)->fresh()->status);
+    }
+
+    public function test_revoking_the_rejoin_blocks_every_team_again(): void
+    {
+        $tournament = $this->mixedTournament();
+        $admin = $tournament->league->admin;
+        $player = $this->player();
+        [$first, $firstManager] = $this->registrationWithManager($tournament);
+        [$second, $secondManager] = $this->registrationWithManager($tournament);
+        $roster = $this->service()->requestPlayer($first, $player, 1, $firstManager);
+        $this->service()->accept($roster, $player->user);
+        $this->service()->removePlayer($roster, $admin, 'Indisciplina');
+        $this->service()->authorizeRejoin($roster, $admin);
+        $this->service()->revokeRejoin($roster, $admin);
+
+        $this->assertRejected(fn () => $this->service()->requestPlayer($first, $player, 2, $firstManager), Message::ROSTER_PLAYER_UNAVAILABLE);
+        $this->assertRejected(fn () => $this->service()->requestPlayer($second, $player, 2, $secondManager), Message::ROSTER_PLAYER_UNAVAILABLE);
+    }
+
+    public function test_a_player_removed_again_after_an_authorized_rejoin_is_blocked(): void
+    {
+        $tournament = $this->mixedTournament();
+        $admin = $tournament->league->admin;
+        $player = $this->player();
+        [$first, $firstManager] = $this->registrationWithManager($tournament);
+        [$second, $secondManager] = $this->registrationWithManager($tournament);
+        $roster = $this->service()->requestPlayer($first, $player, 1, $firstManager);
+        $this->service()->accept($roster, $player->user);
+        $this->service()->removePlayer($roster, $admin, 'Indisciplina');
+        $this->service()->authorizeRejoin($roster, $admin);
+
+        $back = $this->service()->requestPlayer($second, $player, 3, $secondManager);
+        $this->service()->accept($back, $player->user);
+        $this->service()->removePlayer($back, $admin, 'Otra vez');
+
+        $this->assertRejected(fn () => $this->service()->requestPlayer($first, $player, 4, $firstManager), Message::ROSTER_PLAYER_UNAVAILABLE);
+        $this->assertRejected(fn () => $this->service()->requestPlayer($second, $player, 4, $secondManager), Message::ROSTER_PLAYER_UNAVAILABLE);
+    }
+
+    public function test_the_jersey_of_a_removed_player_is_free_but_an_active_one_is_taken(): void
+    {
+        $tournament = $this->mixedTournament();
+        $admin = $tournament->league->admin;
+        [$registration, $manager] = $this->registrationWithManager($tournament);
+        $removed = $this->player();
+        $roster = $this->service()->requestPlayer($registration, $removed, 10, $manager);
+        $this->service()->accept($roster, $removed->user);
+        $this->service()->removePlayer($roster, $admin, 'Indisciplina');
+
+        $this->service()->requestPlayer($registration, $this->player(), 10, $manager);
+
+        $this->assertRejected(fn () => $this->service()->requestPlayer($registration, $this->player(), 10, $manager), Message::ROSTER_JERSEY_TAKEN);
+    }
+
     public function test_rejoin_cannot_be_authorized_once_the_tournament_is_in_playoffs_or_finished(): void
     {
         $tournament = $this->mixedTournament();

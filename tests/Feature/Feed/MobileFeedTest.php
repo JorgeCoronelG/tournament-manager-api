@@ -169,16 +169,60 @@ class MobileFeedTest extends TestCase
         $this->getJson('/api/feed?mine=x', $header)->assertStatus(400);
     }
 
-    public function test_a_user_without_leagues_sees_every_active_league(): void
+    public function test_a_user_without_a_team_sees_no_tournaments(): void
     {
-        $s = $this->scenario();
+        $this->scenario();
         $newcomer = Player::factory()->create()->user;
         assert($newcomer !== null);
+        // Delegado recién creado desde el panel, todavía sin equipo (Saúl, punto 1 de Jorge).
+        $manager = User::factory()->create();
+        $manager->roles()->attach($this->createRole(RoleEnum::MANAGER));
 
-        $ids = array_column($this->getJson('/api/feed', $this->headerFor($newcomer))->assertOk()->json('tournaments'), 'id');
+        foreach ([$newcomer, $manager] as $user) {
+            $header = $this->headerFor($user);
+            $this->getJson('/api/feed', $header)->assertOk()->assertJsonCount(0, 'tournaments')->assertJsonCount(0, 'today');
+            $this->getJson('/api/feed/week', $header)->assertOk()->assertJsonCount(0, 'tournaments')->assertJsonCount(0, 'matches');
+        }
+    }
 
-        $this->assertContains($s['mine']->id, $ids);
-        $this->assertContains($s['other']->id, $ids);
+    public function test_week_lists_sunday_to_saturday_with_reminders_of_the_users_team(): void
+    {
+        $s = $this->scenario();
+        $header = $this->headerFor($s['user']);
+
+        // FIXED_NOW es lunes 26 de octubre: la semana va del domingo 25 al sábado 31.
+        $week = $this->getJson('/api/feed/week', $header)->assertOk();
+        $this->assertSame('2026-10-25', $week->json('start'));
+        $this->assertSame(['2026-10-26', '2026-10-29'], array_map(fn (array $m) => substr((string) $m['match_datetime'], 0, 10), $week->json('matches')));
+        // Recordatorio: solo Halcones (hoy a 5 días).
+        $this->assertSame(['Halcones'], array_map(fn (array $m) => $m['home']['team']['name'], $week->json('reminders')));
+        $this->assertNull($week->json('nearest_date'));
+
+        // Cualquier día de la semana da la misma semana.
+        $this->getJson('/api/feed/week?start=2026-10-28', $header)->assertOk()->assertJsonPath('start', '2026-10-25');
+
+        // Semana vacía con "Mi equipo": juegan otros equipos y la fecha más cercana para "Ir a la semana del...".
+        $empty = $this->getJson('/api/feed/week?start=2026-11-01&mine=1', $header)->assertOk();
+        $this->assertCount(0, $empty->json('matches'));
+        $this->assertFalse($empty->json('other_teams_play'));
+        $this->assertSame('2026-10-26', $empty->json('nearest_date'));
+
+        $this->getJson('/api/feed/week?start=2026-10-18&mine=1', $header)->assertOk()
+            ->assertJsonCount(1, 'matches')
+            ->assertJsonPath('matches.0.referee', null);
+        $this->getJson('/api/feed/week?start=2026-13-01', $header)->assertStatus(400);
+    }
+
+    public function test_calendar_has_the_days_with_matches(): void
+    {
+        $s = $this->scenario();
+        $header = $this->headerFor($s['user']);
+
+        $this->getJson('/api/feed/calendar?from=2026-10-01&to=2026-11-30', $header)->assertOk()
+            ->assertJsonPath('dates', ['2026-10-19', '2026-10-20', '2026-10-26', '2026-10-29', '2026-11-15']);
+        $this->getJson('/api/feed/calendar?from=2026-10-01&to=2026-10-31&mine=1', $header)->assertOk()
+            ->assertJsonPath('dates', ['2026-10-20', '2026-10-26']);
+        $this->getJson('/api/feed/calendar?from=2026-10-01&to=2027-10-31', $header)->assertStatus(400);
     }
 
     public function test_results_are_paginated_with_a_cursor(): void
