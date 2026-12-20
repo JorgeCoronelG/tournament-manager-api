@@ -86,6 +86,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::prefix('/feed')->group(function (): void {
         Route::get('/', [FeedController::class, 'home']);
         Route::get('/results', [FeedController::class, 'results']);
+        Route::get('/week', [FeedController::class, 'week']);
+        Route::get('/calendar', [FeedController::class, 'calendar']);
         Route::get('/matches/{match}', [FeedController::class, 'match'])->whereNumber('match');
         Route::get('/tournaments/{tournament}/stats', [FeedController::class, 'stats'])->whereNumber('tournament');
     });

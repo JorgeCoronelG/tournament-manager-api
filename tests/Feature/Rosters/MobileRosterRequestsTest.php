@@ -58,7 +58,7 @@ class MobileRosterRequestsTest extends TestCase
         return "/api/manager/registrations/{$registration->id}/roster{$suffix}";
     }
 
-    public function test_the_manager_finds_a_player_by_exact_code_and_sees_only_name_and_photo(): void
+    public function test_the_manager_finds_a_player_by_exact_code_and_sees_only_name_photo_and_gender(): void
     {
         [, $manager] = $this->registrationWithManager($this->mixedTournament());
         $player = $this->playerWithCode('ABCD2345');
@@ -68,7 +68,7 @@ class MobileRosterRequestsTest extends TestCase
             ->assertJsonPath('player_id', $player->id)
             ->assertJsonPath('first_name', $player->user?->first_name);
 
-        $this->assertSame(['player_id', 'first_name', 'last_name', 'photo_url'], array_keys($response->json()));
+        $this->assertSame(['player_id', 'first_name', 'last_name', 'photo_url', 'gender'], array_keys($response->json()));
 
         $this->getJson('/api/manager/player-lookup?user_code=AB', $this->headerFor($manager))->assertStatus(422);
         $this->getJson('/api/manager/player-lookup?user_code=ZZZZ9999', $this->headerFor($manager))

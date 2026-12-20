@@ -10,11 +10,11 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * Aviso al jugador de que un delegado lo invitó a su plantilla. La respuesta se da en la app.
+ * Aviso al jugador de que un delegado lo invitó a su plantel. La respuesta se da en la app.
  */
 class RosterRequestReceivedNotification extends Notification
 {
-    public function __construct(protected Registration $registration, protected Tournament $tournament) {}
+    public function __construct(protected Registration $registration, protected Tournament $tournament, protected ?int $jerseyNumber = null) {}
 
     /**
      * @return array<int, string>
@@ -34,9 +34,13 @@ class RosterRequestReceivedNotification extends Notification
         $team = $this->registration->team;
         $teamName = $team === null ? 'Un equipo' : $team->name;
 
+        // Textos de Jorge (16 dic 2026): "plantel" como en la app, el nombre del torneo sin anteponer "Torneo" (ya lo
+        // suele traer) y el dorsal asignado.
+        $details = $this->jerseyNumber === null ? $this->tournament->name : "{$this->tournament->name} · dorsal {$this->jerseyNumber}";
+
         return [
-            'title' => "{$teamName} te invitó a su plantilla",
-            'body' => "Torneo {$this->tournament->name}. Toca para aceptar o rechazar.",
+            'title' => "{$teamName} te invitó a unirte",
+            'body' => "{$details}. Ábrela para aceptar o rechazar.",
             'data' => ['type' => 'roster_request', 'registration_id' => $this->registration->id],
         ];
     }
@@ -50,9 +54,9 @@ class RosterRequestReceivedNotification extends Notification
         $teamName = $team === null ? 'un equipo' : $team->name;
 
         return (new MailMessage)
-            ->subject("{$teamName} te invitó a su plantilla")
+            ->subject("{$teamName} te invitó a unirte")
             ->greeting("¡Hola, {$notifiable->first_name}!")
-            ->line("El delegado de {$teamName} te invitó a su plantilla para el torneo {$this->tournament->name}.")
+            ->line("El delegado de {$teamName} te invitó a su plantel para {$this->tournament->name}.")
             ->line('Abre la aplicación de '.config()->string('app.name').' para aceptar o rechazar la solicitud.');
     }
 }

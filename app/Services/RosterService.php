@@ -253,8 +253,8 @@ class RosterService extends BaseService implements RosterServiceInterface
     }
 
     /**
-     * El jugador no puede estar ya activo en el torneo, ni haber sido quitado de otro equipo sin autorización de
-     * reingreso, ni tener una solicitud abierta con este mismo equipo.
+     * El jugador no puede estar ya activo en el torneo, ni tener una baja en él sin autorización de reingreso (de
+     * cualquier equipo, incluido este), ni tener una solicitud abierta con este mismo equipo.
      */
     private function assertPlayerCanJoin(Registration $registration, Player $player, Tournament $tournament): void
     {
@@ -264,8 +264,9 @@ class RosterService extends BaseService implements RosterServiceInterface
             throw $this->unavailable();
         }
 
+        // Mientras siga dado de baja en el torneo sin reingreso autorizado, nadie puede invitarlo, tampoco el mismo
+        // equipo (Jorge, 15 dic 2026). Una baja ya autorizada no bloquea; una baja nueva sin autorización sí.
         $removedWithoutLeave = $rows->contains(fn (Roster $row) => $row->status === RosterStatus::REMOVED
-            && ($row->registration_id !== $registration->id || $row->team_id !== $registration->team_id)
             && $row->rejoin_authorized_at === null);
 
         if ($removedWithoutLeave) {
