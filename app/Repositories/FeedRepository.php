@@ -16,6 +16,7 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Facades\DB;
 use stdClass;
@@ -152,7 +153,7 @@ class FeedRepository implements FeedRepositoryInterface
             ->whereBetween('match_datetime', [$from, $to])
             ->whereIn('status', [MatchStatus::SCHEDULED->value, MatchStatus::PLAYED->value])
             ->pluck('match_datetime')
-            ->map(fn (mixed $value) => \Illuminate\Support\Carbon::parse(self::string($value))->toDateString())
+            ->map(fn (mixed $value) => Carbon::parse(self::string($value))->toDateString())
             ->unique()
             ->sort()
             ->values()
@@ -169,8 +170,8 @@ class FeedRepository implements FeedRepositoryInterface
         $next = $this->baseQuery($tournamentIds, $registrationIds)->whereIn('status', $statuses)
             ->where('match_datetime', '>', $after)->min('match_datetime');
 
-        $previous = $previous === null ? null : \Illuminate\Support\Carbon::parse(self::string($previous));
-        $next = $next === null ? null : \Illuminate\Support\Carbon::parse(self::string($next));
+        $previous = $previous === null ? null : Carbon::parse(self::string($previous));
+        $next = $next === null ? null : Carbon::parse(self::string($next));
 
         if ($previous === null || $next === null) {
             return $previous ?? $next;
