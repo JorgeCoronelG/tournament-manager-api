@@ -16,6 +16,7 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Facades\DB;
@@ -27,12 +28,12 @@ class FeedRepository implements FeedRepositoryInterface
      * Lo que pide la tarjeta de Inicio: grupo o liguilla, árbitro, el cruce (para el global y el ganador) y cuántos
      * grupos de fase regular tiene el torneo (la píldora "Grupo A" solo sale si hay más de uno).
      *
-     * @return array<array-key, mixed>
+     * @return array<array-key, (\Closure(Relation<*, *, *>): mixed)|string>
      */
     public static function matchRelations(): array
     {
         return [
-            'tournament' => fn ($tournament) => $tournament->withCount([
+            'tournament' => fn (Relation $tournament) => $tournament->withCount([
                 'groups as regular_groups_count' => fn (Builder $group) => $group->where('type', 'regular_stage'),
             ]),
             'tournament.league',
