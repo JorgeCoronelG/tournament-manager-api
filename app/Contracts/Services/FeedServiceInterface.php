@@ -5,6 +5,7 @@ namespace App\Contracts\Services;
 use App\Models\GameMatch;
 use App\Models\Tournament;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -31,6 +32,22 @@ interface FeedServiceInterface
      * @return array{data: Collection<int, GameMatch>, next_cursor: string|null}
      */
     public function results(User $user, ?int $tournamentId, bool $mine, int $cursor): array;
+
+    /**
+     * Inicio por semana (domingo a sábado desde $start): partidos de la semana con los filtros, recordatorio de los
+     * próximos partidos del usuario (hoy a 5 días), torneos y, si la semana está vacía, si juegan otros equipos y la
+     * fecha del partido más cercano.
+     *
+     * @return array{start: string, matches: Collection<int, GameMatch>, reminders: Collection<int, GameMatch>, tournaments: Collection<int, Tournament>, my_registration_ids: list<int>, other_teams_play: bool, nearest_date: string|null}
+     */
+    public function week(User $user, CarbonInterface $start, ?int $tournamentId, bool $mine): array;
+
+    /**
+     * Días con partidos (Y-m-d) entre dos fechas con los filtros de Inicio: los puntos verdes del calendario.
+     *
+     * @return list<string>
+     */
+    public function calendar(User $user, CarbonInterface $from, CarbonInterface $to, ?int $tournamentId, bool $mine): array;
 
     /**
      * Detalle público de un partido: eventos y jugadores registrados. 404 si el torneo no es visible.

@@ -16,12 +16,36 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
 class FeedRepository implements FeedRepositoryInterface
 {
+    /**
+     * Lo que pide la tarjeta de Inicio: grupo o liguilla, árbitro, el cruce (para el global y el ganador) y cuántos
+     * grupos de fase regular tiene el torneo (la píldora "Grupo A" solo sale si hay más de uno).
+     *
+     * @return array<array-key, (\Closure(Relation<*, *, *>): mixed)|string>
+     */
+    public static function matchRelations(): array
+    {
+        return [
+            'tournament' => fn (Relation $tournament) => $tournament->withCount([
+                'groups as regular_groups_count' => fn (Builder $group) => $group->where('type', 'regular_stage'),
+            ]),
+            'tournament.league',
+            'field',
+            'home.team',
+            'away.team',
+            'group',
+            'referee',
+            'tie.matches',
+        ];
+    }
+
     public function relatedLeagueIds(User $user): array
     {
         $asPlayer = DB::table('rosters')
@@ -111,7 +135,7 @@ class FeedRepository implements FeedRepositoryInterface
             ->when($to !== null, fn (Builder $q) => $q->where('match_datetime', '<=', $to))
             ->orderBy('match_datetime', $newestFirst ? 'desc' : 'asc')
             ->orderBy('id', $newestFirst ? 'desc' : 'asc')
-            ->with(['tournament.league', 'field', 'home.team', 'away.team']);
+            ->with(self::matchRelations());
 
         if ($offset > 0) {
             $query->skip($offset);
@@ -122,6 +146,60 @@ class FeedRepository implements FeedRepositoryInterface
         }
 
         return $query->get();
+    }
+
+    public function matchDates(array $tournamentIds, ?array $registrationIds, CarbonInterface $from, CarbonInterface $to): array
+    {
+        $dates = $this->baseQuery($tournamentIds, $registrationIds)
+            ->whereBetween('match_datetime', [$from, $to])
+            ->whereIn('status', [MatchStatus::SCHEDULED->value, MatchStatus::PLAYED->value])
+            ->pluck('match_datetime')
+            // match_datetime viene con cast a fecha; si llega como texto también se acepta.
+            ->map(fn (mixed $value) => ($value instanceof CarbonInterface ? $value : Carbon::parse(self::string($value)))->toDateString())
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        return array_values($dates);
+    }
+
+    public function nearestMatchDatetime(array $tournamentIds, ?array $registrationIds, CarbonInterface $before, CarbonInterface $after): ?CarbonInterface
+    {
+        $statuses = [MatchStatus::SCHEDULED->value, MatchStatus::PLAYED->value];
+        $previous = $this->baseQuery($tournamentIds, $registrationIds)->whereIn('status', $statuses)
+            ->where('match_datetime', '<', $before)->max('match_datetime');
+        $next = $this->baseQuery($tournamentIds, $registrationIds)->whereIn('status', $statuses)
+            ->where('match_datetime', '>', $after)->min('match_datetime');
+
+        $previous = $previous === null ? null : Carbon::parse(self::string($previous));
+        $next = $next === null ? null : Carbon::parse(self::string($next));
+
+        if ($previous === null || $next === null) {
+            return $previous ?? $next;
+        }
+
+        // La más cercana a la semana que se ve; si empatan, la que viene.
+        return $before->diffInSeconds($previous, true) < $after->diffInSeconds($next, true) ? $previous : $next;
+    }
+
+    /**
+     * Partidos con los dos equipos definidos y fecha, de estos torneos y (si se pide) de estas inscripciones.
+     *
+     * @param  list<int>  $tournamentIds
+     * @param  list<int>|null  $registrationIds
+     * @return Builder<GameMatch>
+     */
+    private function baseQuery(array $tournamentIds, ?array $registrationIds): Builder
+    {
+        return GameMatch::query()
+            ->whereIn('tournament_id', $tournamentIds)
+            ->whereNotNull('home_registration_id')
+            ->whereNotNull('away_registration_id')
+            ->whereNotNull('match_datetime')
+            ->when($registrationIds !== null, fn (Builder $q) => $q->where(fn (Builder $side) => $side
+                ->whereIn('home_registration_id', $registrationIds ?? [])
+                ->orWhereIn('away_registration_id', $registrationIds ?? [])));
     }
 
     public function eventsOf(GameMatch $match): BaseCollection

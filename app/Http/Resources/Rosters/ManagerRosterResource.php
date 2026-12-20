@@ -37,6 +37,8 @@ class ManagerRosterResource extends JsonResource
             'requested_at' => $this->resource->requested_at,
             'responded_at' => $this->resource->responded_at,
             'removed_at' => $this->resource->removed_at,
+            // Baja (panel web): el delegado ve el motivo en la app (Jorge, 15 dic 2026, punto 7).
+            'removal_reason' => $this->resource->removal_reason,
         ];
     }
 }

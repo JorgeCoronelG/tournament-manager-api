@@ -65,6 +65,23 @@ interface FeedRepositoryInterface
     ): Collection;
 
     /**
+     * Días (Y-m-d) con partidos programados o jugados entre dos fechas, para los puntos del calendario.
+     *
+     * @param  list<int>  $tournamentIds
+     * @param  list<int>|null  $registrationIds
+     * @return list<string>
+     */
+    public function matchDates(array $tournamentIds, ?array $registrationIds, CarbonInterface $from, CarbonInterface $to): array;
+
+    /**
+     * Fecha del partido más cercano antes de $before o después de $after (semana vacía: "Ir a la semana del...").
+     *
+     * @param  list<int>  $tournamentIds
+     * @param  list<int>|null  $registrationIds
+     */
+    public function nearestMatchDatetime(array $tournamentIds, ?array $registrationIds, CarbonInterface $before, CarbonInterface $after): ?CarbonInterface;
+
+    /**
      * Eventos no anulados del partido con el nombre y el dorsal del jugador, en orden de minuto.
      *
      * @return BaseCollection<int, array{id: int, type: string, minute: int|null, registration_id: int, player: array{player_id: int, name: string, jersey_number: int|null}|null, related_player: array{player_id: int, name: string, jersey_number: int|null}|null}>

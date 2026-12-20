@@ -11,6 +11,9 @@ use App\Exceptions\CustomErrorException;
 use App\Models\GameMatch;
 use App\Models\Tournament;
 use App\Models\User;
+use App\Repositories\FeedRepository;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -24,6 +27,12 @@ class FeedService implements FeedServiceInterface
     private const TOP_SCORERS = 10;
 
     private const TOP_CARDS = 20;
+
+    /** Recordatorio del próximo partido en Inicio: de hoy a 5 días. */
+    private const REMINDER_DAYS = 5;
+
+    /** Un partido de hoy sigue en el recordatorio hasta 2 horas después de su hora de inicio. */
+    private const REMINDER_GRACE_HOURS = 2;
 
     /** @var array<int, Collection<int, Tournament>> */
     private array $visible = [];
@@ -67,11 +76,68 @@ class FeedService implements FeedServiceInterface
         return $this->page($tournamentIds, $registrationIds, $cursor);
     }
 
+    public function week(User $user, CarbonInterface $start, ?int $tournamentId, bool $mine): array
+    {
+        $tournaments = $this->tournaments($user);
+        $allIds = $this->ids($tournaments);
+        $myRegistrations = $this->feedRepository->myRegistrationIds($user, $allIds);
+        [$tournamentIds, $registrationIds] = $this->filter($tournaments, $myRegistrations, $tournamentId, $mine);
+
+        $from = CarbonImmutable::parse($start->toDateString())->startOfDay();
+        $to = $from->addDays(6)->endOfDay();
+        $all = array_map(fn (MatchStatus $status) => $status->value, MatchStatus::cases());
+
+        $matches = $this->feedRepository->matches($tournamentIds, $registrationIds, $from, $to, $all, false);
+
+        // Semana vacía: si es por el filtro "Mi equipo", avisar que hay de otros equipos; y la semana más cercana con
+        // partidos para el botón "Ir a la semana del...".
+        $othersThisWeek = false;
+        $nearest = null;
+
+        if ($matches->isEmpty()) {
+            if ($registrationIds !== null) {
+                $othersThisWeek = $this->feedRepository->matches($tournamentIds, null, $from, $to, $all, false, 0, 1)->isNotEmpty();
+            }
+
+            $nearest = $this->feedRepository->nearestMatchDatetime($tournamentIds, $registrationIds, $from, $to)?->toDateString();
+        }
+
+        // Recordatorio: los partidos de los equipos del usuario de hoy a 5 días, sin importar la semana ni el torneo.
+        $today = now()->startOfDay();
+        $reminders = $myRegistrations === [] ? new Collection : $this->feedRepository->matches(
+            $allIds,
+            $myRegistrations,
+            now()->subHours(self::REMINDER_GRACE_HOURS),
+            $today->copy()->addDays(self::REMINDER_DAYS)->endOfDay(),
+            [MatchStatus::SCHEDULED->value],
+            false
+        );
+
+        return [
+            'start' => $from->toDateString(),
+            'matches' => $matches,
+            'reminders' => $reminders,
+            'tournaments' => $tournaments,
+            'my_registration_ids' => $myRegistrations,
+            'other_teams_play' => $othersThisWeek,
+            'nearest_date' => $nearest,
+        ];
+    }
+
+    public function calendar(User $user, CarbonInterface $from, CarbonInterface $to, ?int $tournamentId, bool $mine): array
+    {
+        $tournaments = $this->tournaments($user);
+        $myRegistrations = $this->feedRepository->myRegistrationIds($user, $this->ids($tournaments));
+        [$tournamentIds, $registrationIds] = $this->filter($tournaments, $myRegistrations, $tournamentId, $mine);
+
+        return $this->feedRepository->matchDates($tournamentIds, $registrationIds, $from->copy()->startOfDay(), $to->copy()->endOfDay());
+    }
+
     public function match(User $user, GameMatch $match): array
     {
         $this->assertVisible($user, $match->tournament_id);
 
-        $match->load(['tournament.league', 'field', 'home.team', 'away.team']);
+        $match->load(FeedRepository::matchRelations());
 
         $events = array_values($this->feedRepository->eventsOf($match)
             ->map(fn (array $event) => ['id' => (string) $event['id']] + $event)
@@ -235,14 +301,9 @@ class FeedService implements FeedServiceInterface
         if (! isset($this->visible[$user->id])) {
             $leagues = $this->feedRepository->relatedLeagueIds($user);
             $since = now()->subDays(self::FINISHED_VISIBLE_DAYS);
-            $tournaments = $leagues === [] ? new Collection : $this->feedRepository->visibleTournaments($leagues, $since);
-
-            // Sin liga propia (p. ej. un jugador recién registrado) o sin torneos activos en ellas: todas las ligas.
-            if ($tournaments->isEmpty()) {
-                $tournaments = $this->feedRepository->visibleTournaments($this->feedRepository->activeLeagueIds(), $since);
-            }
-
-            $this->visible[$user->id] = $tournaments;
+            // Sin liga propia (un jugador o delegado que aún no tiene equipo) no ve torneos ajenos: la app muestra su
+            // estado vacío (mejoras de Jorge, 15 dic 2026, punto 1).
+            $this->visible[$user->id] = $leagues === [] ? new Collection : $this->feedRepository->visibleTournaments($leagues, $since);
         }
 
         return $this->visible[$user->id];
