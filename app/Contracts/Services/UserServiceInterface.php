@@ -20,8 +20,6 @@ interface UserServiceInterface extends BaseServiceInterface
 
     public function updateStatus(int $id, bool $isActive, User $actingUser): User;
 
-    public function deleteUser(int $id, User $actingUser): void;
-
     public function resendInvitation(int $id): User;
 
     /**

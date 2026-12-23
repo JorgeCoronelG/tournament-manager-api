@@ -32,11 +32,13 @@ class Player extends Model
     ];
 
     /**
+     * Incluye al usuario eliminado: plantillas, partidos y estadísticas lo muestran como «Usuario eliminado».
+     *
      * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     /**

@@ -29,8 +29,8 @@ class PlayerListResource extends JsonResource
             'photo_url' => $user->photo_url,
             'user_code' => $user->user_code,
             'gender' => $this->resource->gender->value,
-            'birth_date' => $this->resource->birth_date->format('Y-m-d'),
-            'age' => $this->resource->birth_date->age,
+            'birth_date' => $this->resource->birth_date?->format('Y-m-d'),
+            'age' => $this->resource->birth_date?->age,
             'phone' => $user->phone,
             'is_banned' => (bool) $this->resource->getAttribute('is_banned'),
             'active_teams' => $this->resource->rosters->map(fn ($roster) => [

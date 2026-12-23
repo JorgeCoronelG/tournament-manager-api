@@ -75,6 +75,8 @@ class PlayerRepository extends BaseRepository implements PlayerRepositoryInterfa
     public function paginateForLeague(int $leagueId, bool $onlyWithRoster, ListQuery $query, ?string $search, ?PlayerGender $gender, ?bool $banned): LengthAwarePaginator
     {
         $builder = $this->entity->newQuery()
+            // Las cuentas eliminadas no se listan; su fila sigue en la plantilla del equipo.
+            ->whereHas('user', fn (Builder $user) => $user->whereNull('deleted_at'))
             ->when($onlyWithRoster, fn (Builder $players) => $players->whereHas('rosters', fn (Builder $rosters) => $rosters
                 ->whereHas('tournament', fn (Builder $tournament) => $tournament->withTrashed()->where('league_id', $leagueId))))
             ->when($gender !== null, fn (Builder $players) => $players->where('gender', $gender))

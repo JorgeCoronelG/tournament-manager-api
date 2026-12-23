@@ -43,7 +43,7 @@ class RegistrationTeamChange extends Model
      */
     public function changedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'changed_by_user_id');
+        return $this->belongsTo(User::class, 'changed_by_user_id')->withTrashed();
     }
 
     /**
