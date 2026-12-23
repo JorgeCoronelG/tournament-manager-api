@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Contracts\Repositories\FeedRepositoryInterface;
 use App\Contracts\Services\FeedServiceInterface;
+use App\Contracts\Services\PlayoffServiceInterface;
 use App\Contracts\Services\StandingServiceInterface;
 use App\Core\Enum\MatchStatus;
 use App\Core\Enum\Message;
@@ -40,6 +41,7 @@ class FeedService implements FeedServiceInterface
     public function __construct(
         protected FeedRepositoryInterface $feedRepository,
         protected StandingServiceInterface $standingService,
+        protected PlayoffServiceInterface $playoffService,
     ) {}
 
     public function home(User $user, ?int $tournamentId, bool $mine): array
@@ -171,14 +173,24 @@ class FeedService implements FeedServiceInterface
             ];
         }
 
-        return ['match' => $match, 'events' => $events, 'lineups' => $lineups];
+        return [
+            'match' => $match,
+            'events' => $events,
+            'lineups' => $lineups,
+            'my_registration_ids' => $this->feedRepository->myRegistrationIds($user, [$match->tournament_id]),
+        ];
     }
 
     public function stats(User $user, Tournament $tournament): array
     {
         $this->assertVisible($user, $tournament->id);
 
-        $form = $this->form($tournament->id);
+        $results = $this->resultsByRegistration($tournament->id);
+        // Misma clasificación a liguilla que la tabla del panel web.
+        $qualified = $this->playoffService->withQualification($tournament, $this->standingService->standings($tournament, null));
+
+        /** @var list<array{group_id: int|null, group_name: string|null, rows: list<array<string, mixed>>}> $qualifiedGroups */
+        $qualifiedGroups = $qualified['groups'];
 
         $groups = array_map(fn (array $group) => [
             'group_id' => $group['group_id'],
@@ -196,9 +208,12 @@ class FeedService implements FeedServiceInterface
                 'goals_against' => $row['goals_against'],
                 'goal_difference' => $row['goal_difference'],
                 'points' => $row['points'],
-                'form' => is_int($row['registration_id']) ? ($form[$row['registration_id']] ?? []) : [],
+                'form' => array_slice($this->resultsOf($results, $row['registration_id']), -self::FORM_LENGTH),
+                'win_streak' => $this->winStreak($this->resultsOf($results, $row['registration_id'])),
+                'playoff' => $row['playoff'],
+                'playoff_pending' => $row['playoff_pending'],
             ], $group['rows']),
-        ], $this->standingService->standings($tournament, null));
+        ], $qualifiedGroups);
 
         $totals = $this->feedRepository->playerTotals($tournament->id);
 
@@ -218,19 +233,20 @@ class FeedService implements FeedServiceInterface
             'tournament' => ['id' => $tournament->id, 'name' => $tournament->name, 'status' => $tournament->status->value],
             'my_registration_ids' => $this->feedRepository->myRegistrationIds($user, [$tournament->id]),
             'groups' => $groups,
+            'playoffs' => $qualified['playoffs'],
             'scorers' => $scorers,
             'cards' => $cards,
         ];
     }
 
     /**
-     * Últimos resultados (G, E, P) de cada inscripción en la fase regular, del más viejo al más reciente.
+     * Todos los resultados (G, E, P) de cada inscripción en la fase regular, del más viejo al más reciente.
      *
      * @return array<int, list<string>>
      */
-    private function form(int $tournamentId): array
+    private function resultsByRegistration(int $tournamentId): array
     {
-        $form = [];
+        $results = [];
 
         foreach ($this->feedRepository->playedRegularMatches($tournamentId) as $match) {
             $home = (int) $match->home_score;
@@ -241,11 +257,40 @@ class FeedService implements FeedServiceInterface
                     continue;
                 }
 
-                $form[$id][] = $for > $against ? 'G' : ($for < $against ? 'P' : 'E');
+                $results[$id][] = $for > $against ? 'G' : ($for < $against ? 'P' : 'E');
             }
         }
 
-        return array_map(fn (array $list) => array_slice($list, -self::FORM_LENGTH), $form);
+        return $results;
+    }
+
+    /**
+     * @param  array<int, list<string>>  $results
+     * @return list<string>
+     */
+    private function resultsOf(array $results, mixed $registrationId): array
+    {
+        return is_int($registrationId) ? ($results[$registrationId] ?? []) : [];
+    }
+
+    /**
+     * Victorias seguidas hasta el último partido jugado; un empate o una derrota la regresan a cero.
+     *
+     * @param  list<string>  $results
+     */
+    private function winStreak(array $results): int
+    {
+        $streak = 0;
+
+        foreach (array_reverse($results) as $result) {
+            if ($result !== 'G') {
+                break;
+            }
+
+            $streak++;
+        }
+
+        return $streak;
     }
 
     /**

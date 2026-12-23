@@ -36,6 +36,10 @@ class PlayerProfileService implements PlayerProfileServiceInterface
         $rosters = Roster::query()
             ->where('player_id', $player->id)
             ->whereIn('status', [RosterStatus::ACTIVE, RosterStatus::REMOVED])
+            // Con el reingreso autorizado la baja ya no le impide jugar: deja de salir el aviso (Jorge, 22 dic 2026).
+            ->where(fn (Builder $roster) => $roster
+                ->where('status', RosterStatus::ACTIVE)
+                ->orWhereNull('rejoin_authorized_at'))
             ->whereHas('tournament', fn (Builder $tournament) => $tournament->where('status', '!=', TournamentStatus::FINISHED->value))
             ->with(['registration.team', 'tournament.league'])
             ->orderByRaw('status = ? desc', [RosterStatus::ACTIVE->value])

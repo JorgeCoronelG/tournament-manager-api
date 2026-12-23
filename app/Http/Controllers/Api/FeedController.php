@@ -44,14 +44,14 @@ class FeedController extends BaseApiController
     }
 
     /**
-     * Inicio por semana (rediseño de Jorge, 17 dic 2026). `start` es el domingo de la semana (Y-m-d); sin él, la
-     * semana actual. Filtros: `tournament_id` y `mine=1`.
+     * Inicio por semana (rediseño de Jorge, 17 dic 2026). `start` es cualquier día de la semana (Y-m-d); sin él,
+     * la semana actual. Filtros: `tournament_id` y `mine=1`.
      */
     public function week(Request $request): JsonResponse
     {
         $start = $this->parseDate($request, 'start') ?? CarbonImmutable::now();
-        // Semanas de domingo a sábado, como el calendario.
-        $start = $start->startOfDay()->subDays($start->dayOfWeek);
+        // Semanas de lunes a domingo, igual que en el panel web (Jorge, 22 dic 2026).
+        $start = $start->startOfDay()->subDays($start->dayOfWeekIso - 1);
 
         $week = $this->feedService->week($this->actor($request), $start, $this->parseId($request, 'tournament_id'), $this->parseBool($request, 'mine') ?? false);
 
@@ -106,7 +106,11 @@ class FeedController extends BaseApiController
         $detail = $this->feedService->match($this->actor($request), $match);
 
         return $this->successResponse(
-            (new FeedMatchResource($detail['match']))->resolve($request) + ['events' => $detail['events'], 'lineups' => $detail['lineups']],
+            (new FeedMatchResource($detail['match']))->resolve($request) + [
+                'events' => $detail['events'],
+                'lineups' => $detail['lineups'],
+                'my_registration_ids' => $detail['my_registration_ids'],
+            ],
             Response::HTTP_OK
         );
     }

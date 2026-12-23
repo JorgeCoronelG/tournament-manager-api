@@ -144,6 +144,12 @@ class ManagerTeamSummaryService implements ManagerTeamSummaryServiceInterface
                     'status' => $match->status->value,
                     'is_home' => $isHome,
                     'opponent' => $opponent?->team->name ?? '',
+                    // Escudo del rival en la sección Partidos (Jorge, 22 dic 2026); `opponent` se queda por las apps viejas.
+                    'opponent_team' => [
+                        'id' => $opponent?->team?->id,
+                        'name' => $opponent?->team->name ?? '',
+                        'logo_url' => $opponent?->team?->logoUrl(),
+                    ],
                     'goals_for' => $played ? self::nullableInt($isHome ? $match->home_score : $match->away_score) : null,
                     'goals_against' => $played ? self::nullableInt($isHome ? $match->away_score : $match->home_score) : null,
                 ];

@@ -34,7 +34,7 @@ interface FeedServiceInterface
     public function results(User $user, ?int $tournamentId, bool $mine, int $cursor): array;
 
     /**
-     * Inicio por semana (domingo a sábado desde $start): partidos de la semana con los filtros, recordatorio de los
+     * Inicio por semana (lunes a domingo desde $start): partidos de la semana con los filtros, recordatorio de los
      * próximos partidos del usuario (hoy a 5 días), torneos y, si la semana está vacía, si juegan otros equipos y la
      * fecha del partido más cercano.
      *
@@ -50,14 +50,14 @@ interface FeedServiceInterface
     public function calendar(User $user, CarbonInterface $from, CarbonInterface $to, ?int $tournamentId, bool $mine): array;
 
     /**
-     * Detalle público de un partido: eventos y jugadores registrados. 404 si el torneo no es visible.
+     * Detalle público de un partido: eventos, jugadores registrados y las inscripciones del usuario en el torneo. 404 si el torneo no es visible.
      *
-     * @return array{match: GameMatch, events: list<array<string, mixed>>, lineups: list<array<string, mixed>>}
+     * @return array{match: GameMatch, events: list<array<string, mixed>>, lineups: list<array<string, mixed>>, my_registration_ids: list<int>}
      */
     public function match(User $user, GameMatch $match): array;
 
     /**
-     * Tabla por grupo con la racha, goleadores y tarjetas del torneo. 404 si el torneo no es visible.
+     * Tabla por grupo con los últimos resultados, la racha de victorias y la clasificación a liguilla, goleadores y tarjetas del torneo. 404 si el torneo no es visible.
      *
      * @return array<string, mixed>
      */
