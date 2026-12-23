@@ -1,6 +1,7 @@
 <?php
 
 use App\Core\Enum\Role as RoleEnum;
+use App\Http\Controllers\Api\AccountDeletionController;
 use App\Http\Controllers\Api\AgendaController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BillingAdjustmentController;
@@ -69,6 +70,9 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/user', [AuthController::class, 'me']);
 
     Route::put('/user/password', [AuthController::class, 'changePassword'])->middleware('throttle:change-password');
+
+    // App móvil: el jugador, delegado o árbitro elimina su cuenta con su contraseña (administradores: 403).
+    Route::delete('/user', [AccountDeletionController::class, 'destroyOwn'])->middleware('throttle:change-password');
 
     // App móvil, Mi perfil: editar el celular y cambiar la foto (selfie). Responden como GET /user.
     Route::patch('/user', [ProfileController::class, 'update'])->middleware('throttle:update-profile');
@@ -281,7 +285,9 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value])->
     Route::get('/users/{id}', [UserController::class, 'show']);
     Route::put('/users/{id}', [UserController::class, 'update']);
     Route::patch('/users/{id}/status', [UserController::class, 'updateStatus']);
-    Route::delete('/users/{id}', [UserController::class, 'destroy']);
+    // Única forma de eliminar a un usuario: definitiva, anonimiza sus datos personales.
+    Route::get('/users/{id}/account-deletion-preview', [AccountDeletionController::class, 'preview'])->whereNumber('id');
+    Route::delete('/users/{id}/account', [AccountDeletionController::class, 'destroy'])->whereNumber('id');
     Route::post('/users/{id}/resend-invitation', [UserController::class, 'resendInvitation'])->middleware('throttle:resend-invitation');
 
     Route::get('/leagues', [LeagueController::class, 'index']);

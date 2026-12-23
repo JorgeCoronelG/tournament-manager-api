@@ -79,6 +79,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Identity Hash Key
+    |--------------------------------------------------------------------------
+    |
+    | Clave del HMAC de los correos bloqueados (blocked_identities). Si cambia,
+    | los bloqueos ya guardados dejan de reconocerse. Sin valor usa APP_KEY.
+    |
+    */
+
+    'identity_hash_key' => env('IDENTITY_HASH_KEY') ?: env('APP_KEY'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

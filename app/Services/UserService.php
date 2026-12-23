@@ -7,6 +7,7 @@ use App\Contracts\Repositories\LeagueRepositoryInterface;
 use App\Contracts\Repositories\PasswordResetRepositoryInterface;
 use App\Contracts\Repositories\TeamRepositoryInterface;
 use App\Contracts\Repositories\UserRepositoryInterface;
+use App\Contracts\Services\BlockedIdentityServiceInterface;
 use App\Contracts\Services\UserServiceInterface;
 use App\Core\BaseService;
 use App\Core\Classes\ListQuery;
@@ -41,6 +42,7 @@ class UserService extends BaseService implements UserServiceInterface
         protected AuthRepositoryInterface $authRepository,
         protected LeagueRepositoryInterface $leagueRepository,
         protected TeamRepositoryInterface $teamRepository,
+        protected BlockedIdentityServiceInterface $blockedIdentityService,
     ) {
         parent::__construct($userRepository);
     }
@@ -50,6 +52,8 @@ class UserService extends BaseService implements UserServiceInterface
      */
     public function create(Data $data): User
     {
+        $this->blockedIdentityService->assertAllowed($data->email);
+
         /** @var User $user */
         $user = $this->userRepository->create([
             'first_name' => $data->first_name,
@@ -93,6 +97,10 @@ class UserService extends BaseService implements UserServiceInterface
         $wasPending = $user->email_verified_at === null;
         $wasActive = $user->is_active;
         $emailChanged = $user->email !== $data->email;
+
+        if ($emailChanged) {
+            $this->blockedIdentityService->assertAllowed($data->email);
+        }
 
         $this->userRepository->update($id, [
             'first_name' => $data->first_name,
@@ -149,24 +157,6 @@ class UserService extends BaseService implements UserServiceInterface
         return $user;
     }
 
-    public function deleteUser(int $id, User $actingUser): void
-    {
-        /** @var User $user */
-        $user = $this->userRepository->findById($id);
-        $user->load('roles');
-
-        if ($actingUser->id === $user->id) {
-            throw new CustomErrorException(Message::CANNOT_MODIFY_SELF, Response::HTTP_FORBIDDEN);
-        }
-
-        $this->guardNotSuperadmin($user);
-        $this->guardNotLeagueAdmin($user, 'eliminar al usuario');
-        $this->guardNotTeamManager($user, 'eliminar al usuario');
-
-        $this->authRepository->revokeAllTokens($user);
-        $this->userRepository->delete($id);
-    }
-
     public function resendInvitation(int $id): User
     {
         /** @var User $user */
@@ -186,6 +176,10 @@ class UserService extends BaseService implements UserServiceInterface
     {
         $oldEmail = $user->email;
         $reinvite = $user->email_verified_at === null && $oldEmail !== $email;
+
+        if ($oldEmail !== $email) {
+            $this->blockedIdentityService->assertAllowed($email);
+        }
 
         /** @var User $user */
         $user = $this->userRepository->update($user->id, [

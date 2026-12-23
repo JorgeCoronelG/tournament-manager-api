@@ -9,6 +9,11 @@ use App\Models\User;
 interface SignupServiceInterface
 {
     /**
+     * Primer paso del registro: 422 con mensaje neutro si el correo no puede volver a registrarse.
+     */
+    public function assertCanRegister(string $email): void;
+
+    /**
      * Crea la cuenta de un jugador desde la app (usuario, rol jugador, perfil de jugador con QR y selfie)
      * y devuelve la sesión iniciada.
      *
