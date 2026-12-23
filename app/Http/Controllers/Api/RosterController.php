@@ -13,6 +13,7 @@ use App\Models\Registration;
 use App\Models\Roster;
 use App\Models\Tournament;
 use App\Models\User;
+use App\Notifications\RosterRejoinAuthorizedNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -44,7 +45,13 @@ class RosterController extends BaseApiController
 
     public function authorizeRejoin(Request $request, League $league, Tournament $tournament, Registration $registration, Roster $roster): JsonResponse
     {
-        return $this->respond($this->rosterService->authorizeRejoin($roster, $this->actor($request)));
+        $roster = $this->rosterService->authorizeRejoin($roster, $this->actor($request));
+
+        // La app del jugador quita el aviso de baja al recibirlo (Jorge, 22 dic 2026).
+        $roster->loadMissing(['player.user', 'tournament']);
+        $roster->player?->user?->notify(new RosterRejoinAuthorizedNotification($roster));
+
+        return $this->respond($roster);
     }
 
     public function revokeRejoin(Request $request, League $league, Tournament $tournament, Registration $registration, Roster $roster): JsonResponse

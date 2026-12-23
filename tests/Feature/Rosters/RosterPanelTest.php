@@ -13,10 +13,12 @@ use App\Models\Registration;
 use App\Models\Roster;
 use App\Models\Tournament;
 use App\Models\User;
+use App\Notifications\RosterRejoinAuthorizedNotification;
 use Database\Seeders\DevelopmentSeeder;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class RosterPanelTest extends TestCase
@@ -237,11 +239,18 @@ class RosterPanelTest extends TestCase
     public function test_authorizes_and_revokes_the_rejoin(): void
     {
         [, $registration, $header] = $this->setUpPanel();
-        $row = $this->rosterRow($registration, $this->player(), RosterStatus::REMOVED);
+        $player = $this->player();
+        $row = $this->rosterRow($registration, $player, RosterStatus::REMOVED);
         $url = $this->rosterUrl($registration, "/{$row->id}/rejoin");
+        Notification::fake();
 
         $this->postJson($url, [], $header)->assertOk()->assertJsonPath('rejoin_authorized_at', fn ($value) => $value !== null);
         $this->assertNotNull($row->fresh()->rejoin_authorized_at);
+        Notification::assertSentTo(
+            $player->user,
+            RosterRejoinAuthorizedNotification::class,
+            fn (RosterRejoinAuthorizedNotification $notification) => $notification->toExpoPush($player->user)['data'] === ['type' => 'rejoin_authorized', 'registration_id' => $registration->id]
+        );
 
         $this->deleteJson($url, [], $header)->assertOk()->assertJsonPath('rejoin_authorized_at', null);
         $this->assertNull($row->fresh()->rejoin_authorized_at);

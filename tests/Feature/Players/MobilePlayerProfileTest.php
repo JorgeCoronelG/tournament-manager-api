@@ -144,6 +144,28 @@ class MobilePlayerProfileTest extends TestCase
         $this->assertSame('removed', $teams[$otherRegistration->id]['status']);
     }
 
+    public function test_a_removal_with_authorized_rejoin_no_longer_shows_up(): void
+    {
+        $player = $this->player();
+        $user = $this->playerUser($player);
+        [$first] = $this->registrationWithManager($this->mixedTournament(['status' => TournamentStatus::IN_PROGRESS]));
+        [$second] = $this->registrationWithManager($this->mixedTournament(['status' => TournamentStatus::IN_PROGRESS]));
+        $removed = $this->rosterRow($first, $player, RosterStatus::REMOVED, 5);
+        $this->rosterRow($second, $player, RosterStatus::REMOVED, 6);
+
+        $this->getJson('/api/player/me', $this->headerFor($user))->assertOk()->assertJsonCount(2, 'teams');
+
+        $removed->forceFill(['rejoin_authorized_at' => now()])->save();
+
+        $this->getJson('/api/player/me', $this->headerFor($user))->assertOk()
+            ->assertJsonCount(1, 'teams')
+            ->assertJsonPath('teams.0.registration_id', $second->id);
+
+        // Revocado el reingreso, la baja vuelve a salir.
+        $removed->forceFill(['rejoin_authorized_at' => null])->save();
+        $this->getJson('/api/player/me', $this->headerFor($user))->assertOk()->assertJsonCount(2, 'teams');
+    }
+
     public function test_only_players_with_a_player_record_get_a_profile(): void
     {
         $manager = $this->createManagerUser();

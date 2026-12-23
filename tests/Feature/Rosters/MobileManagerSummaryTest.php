@@ -133,6 +133,7 @@ class MobileManagerSummaryTest extends TestCase
             ->assertJsonPath('matches.0.id', $played->id)
             ->assertJsonPath('matches.0.is_home', false)
             ->assertJsonPath('matches.0.opponent', 'Rayos FC')
+            ->assertJsonPath('matches.0.opponent_team', ['id' => $rival->team_id, 'name' => 'Rayos FC', 'logo_url' => null])
             ->assertJsonPath('matches.0.goals_for', 3)
             ->assertJsonPath('matches.0.goals_against', 1)
             ->assertJsonPath('matches.0.status', 'played')

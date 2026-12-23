@@ -120,6 +120,11 @@ class RefereeMatchesTest extends TestCase
             ->assertJsonPath('data.0.home.registration_id', $home->id)
             ->assertJsonPath('data.0.away.registration_id', $away->id)
             ->assertJsonPath('data.0.tournament.status', 'in_progress')
+            ->assertJsonPath('data.0.league.id', $tournament->league_id)
+            ->assertJsonPath('data.0.leg', null)
+            ->assertJsonPath('data.0.aggregate', null)
+            ->assertJsonPath('data.0.winner_registration_id', null)
+            ->assertJsonMissingPath('data.0.referee')
             ->assertJsonPath('data.0.knockout', null);
 
         $this->getJson('/api/referee/matches?from='.now()->addDays(59)->toDateString().'&to='.now()->addDays(61)->toDateString(), $this->headerFor($referee))

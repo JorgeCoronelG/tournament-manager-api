@@ -98,6 +98,23 @@ class StandingsQualificationTest extends TestCase
             ->assertCreated()->json('id');
     }
 
+    public function test_the_app_standings_carry_the_same_qualification_as_the_panel(): void
+    {
+        [$league, $tournament, $header, $groups] = $this->played([4]);
+        $this->playoff($league, $tournament, $header, 'Finalísima', [['source_group_id' => $groups[0]->id, 'position_start' => 1, 'position_end' => 2]], [1]);
+
+        $panel = $this->getJson($this->base($league, $tournament).'/standings', $header)->assertOk();
+        $app = $this->getJson("/api/feed/tournaments/{$tournament->id}/stats", $header)->assertOk()
+            ->assertJsonPath('playoffs.0.name', 'Finalísima')
+            ->assertJsonPath('playoffs.0.positions', '1-2')
+            ->assertJsonPath('groups.0.rows.0.playoff.name', 'Finalísima')
+            ->assertJsonPath('groups.0.rows.2.playoff', null);
+
+        foreach (['playoff', 'playoff_pending'] as $key) {
+            $this->assertSame(array_column($panel->json('groups.0.rows'), $key), array_column($app->json('groups.0.rows'), $key));
+        }
+    }
+
     public function test_each_row_carries_the_playoff_of_its_range_and_the_legend_is_ordered_by_priority(): void
     {
         [$league, $tournament, $header, $groups] = $this->played([8]);

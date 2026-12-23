@@ -2,8 +2,8 @@
 
 namespace App\Http\Resources\Referee;
 
+use App\Http\Resources\Feed\FeedMatchResource;
 use App\Models\GameMatch;
-use App\Models\Registration;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -22,51 +22,19 @@ class RefereeMatchResource extends JsonResource
     {
         $match = $this->resource;
         $tournament = $match->tournament;
-        $league = $tournament?->league;
 
-        return [
-            'id' => $match->id,
-            'league' => ['id' => $league?->id, 'name' => $league?->name],
+        // La misma tarjeta de Inicio (grupo, ida o vuelta, global y ganador), sin la línea del árbitro: es él mismo.
+        $card = array_diff_key((new FeedMatchResource($match))->toArray($request), ['referee' => true]);
+
+        return array_merge($card, [
             'tournament' => [
                 'id' => $tournament?->id,
                 'name' => $tournament?->name,
                 'status' => $tournament?->status->value,
                 'match_duration_minutes' => $tournament?->match_duration_minutes,
             ],
-            'phase' => $match->phase->value,
-            'matchday' => $match->matchday,
-            'match_datetime' => $match->match_datetime?->toIso8601String(),
-            'status' => $match->status->value,
-            'field' => $match->field === null ? null : ['id' => $match->field->id, 'name' => $match->field->name],
-            'home' => $this->side($match->home),
-            'away' => $this->side($match->away),
-            'home_score' => $match->home_score,
-            'away_score' => $match->away_score,
-            'home_penalties' => $match->home_penalties,
-            'away_penalties' => $match->away_penalties,
             'knockout' => $this->knockout($match),
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private function side(?Registration $registration): ?array
-    {
-        if ($registration === null) {
-            return null;
-        }
-
-        $team = $registration->team;
-
-        return [
-            'registration_id' => $registration->id,
-            'team' => [
-                'id' => $team?->id,
-                'name' => $team?->name,
-                'logo_url' => $team?->logoUrl(),
-            ],
-        ];
+        ]);
     }
 
     /**

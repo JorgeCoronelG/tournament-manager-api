@@ -25,7 +25,9 @@ use App\Models\Scan;
 use App\Models\Tournament;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
@@ -47,8 +49,12 @@ class RefereeMatchService implements RefereeMatchServiceInterface
             ->whereBetween('match_datetime', [$from->startOfDay(), $to->endOfDay()])
             ->whereHas('tournament', fn ($tournament) => $tournament->whereIn('league_id', $leagueIds))
             ->with([
+                'tournament' => fn (Relation $tournament) => $tournament->withCount([
+                    'groups as regular_groups_count' => fn (Builder $group) => $group->where('type', 'regular_stage'),
+                ]),
                 'tournament.league',
                 'field',
+                'group',
                 'home' => fn ($registration) => $registration->withTrashed()->with(['team' => fn ($team) => $team->withTrashed()]),
                 'away' => fn ($registration) => $registration->withTrashed()->with(['team' => fn ($team) => $team->withTrashed()]),
                 'tie.matches',
