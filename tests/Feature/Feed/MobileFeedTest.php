@@ -185,29 +185,31 @@ class MobileFeedTest extends TestCase
         }
     }
 
-    public function test_week_lists_sunday_to_saturday_with_reminders_of_the_users_team(): void
+    public function test_week_lists_monday_to_sunday_with_reminders_of_the_users_team(): void
     {
         $s = $this->scenario();
         $header = $this->headerFor($s['user']);
 
-        // FIXED_NOW es lunes 26 de octubre: la semana va del domingo 25 al sábado 31.
+        // FIXED_NOW es lunes 26 de octubre: la semana va de ese día al domingo 1 de noviembre.
+        $this->match($s['rayos'], $s['toros'], '2026-11-01 12:00:00');
         $week = $this->getJson('/api/feed/week', $header)->assertOk();
-        $this->assertSame('2026-10-25', $week->json('start'));
-        $this->assertSame(['2026-10-26', '2026-10-29'], array_map(fn (array $m) => substr((string) $m['match_datetime'], 0, 10), $week->json('matches')));
+        $this->assertSame('2026-10-26', $week->json('start'));
+        $this->assertSame(['2026-10-26', '2026-10-29', '2026-11-01'], array_map(fn (array $m) => substr((string) $m['match_datetime'], 0, 10), $week->json('matches')));
         // Recordatorio: solo Halcones (hoy a 5 días).
         $this->assertSame(['Halcones'], array_map(fn (array $m) => $m['home']['team']['name'], $week->json('reminders')));
         $this->assertNull($week->json('nearest_date'));
 
         // Cualquier día de la semana da la misma semana.
-        $this->getJson('/api/feed/week?start=2026-10-28', $header)->assertOk()->assertJsonPath('start', '2026-10-25');
+        $this->getJson('/api/feed/week?start=2026-10-28', $header)->assertOk()->assertJsonPath('start', '2026-10-26');
+        $this->getJson('/api/feed/week?start=2026-11-01', $header)->assertOk()->assertJsonPath('start', '2026-10-26');
 
         // Semana vacía con "Mi equipo": juegan otros equipos y la fecha más cercana para "Ir a la semana del...".
-        $empty = $this->getJson('/api/feed/week?start=2026-11-01&mine=1', $header)->assertOk();
+        $empty = $this->getJson('/api/feed/week?start=2026-11-02&mine=1', $header)->assertOk();
         $this->assertCount(0, $empty->json('matches'));
         $this->assertFalse($empty->json('other_teams_play'));
         $this->assertSame('2026-10-26', $empty->json('nearest_date'));
 
-        $this->getJson('/api/feed/week?start=2026-10-18&mine=1', $header)->assertOk()
+        $this->getJson('/api/feed/week?start=2026-10-19&mine=1', $header)->assertOk()
             ->assertJsonCount(1, 'matches')
             ->assertJsonPath('matches.0.referee', null);
         $this->getJson('/api/feed/week?start=2026-13-01', $header)->assertStatus(400);
@@ -249,7 +251,9 @@ class MobileFeedTest extends TestCase
 
         $response = $this->getJson("/api/feed/matches/{$s['played']->id}", $header)->assertOk()
             ->assertJsonPath('home.team.name', 'Halcones')
-            ->assertJsonPath('home_score', 2);
+            ->assertJsonPath('home_score', 2)
+            ->assertJsonPath('referee', null)
+            ->assertJsonPath('my_registration_ids', [$s['halcones']->id]);
 
         $events = $response->json('events');
         $this->assertSame([30, 50, 70, 80], array_column($events, 'minute'));
@@ -276,12 +280,36 @@ class MobileFeedTest extends TestCase
         $this->assertSame(['G'], $rows[0]['form']);
         $rayos = collect($rows)->firstWhere('registration_id', $s['rayos']->id);
         $this->assertSame(['E', 'P'], $rayos['form']);
+        $this->assertSame([1, 0], [$rows[0]['win_streak'], $rayos['win_streak']]);
+        // Sin liguilla configurada no hay etiquetas ni barras.
+        $this->assertSame([], $response->json('playoffs'));
+        $this->assertNull($rows[0]['playoff']);
+        $this->assertFalse($rows[0]['playoff_pending']);
 
         $this->assertSame([['Hugo Prueba', 2], ['Raúl Prueba', 1]], array_map(fn ($r) => [$r['name'], $r['goals']], $response->json('scorers')));
         $this->assertSame('Raúl Prueba', $response->json('cards.0.name'));
         $this->assertSame(1, $response->json('cards.0.yellow_cards'));
 
         $this->getJson("/api/feed/tournaments/{$s['other']->id}/stats", $header)->assertNotFound();
+    }
+
+    public function test_the_win_streak_counts_every_match_and_a_draw_breaks_it(): void
+    {
+        $s = $this->scenario();
+        // Halcones ya ganó el 20 de octubre: con 6 más suma 7, aunque `form` solo mande los últimos 5.
+        for ($day = 21; $day <= 26; $day++) {
+            $this->match($s['halcones'], $s['rayos'], "2026-10-{$day} 08:00:00", [1, 0]);
+        }
+        $this->match($s['toros'], $s['rayos'], '2026-10-21 18:00:00', [3, 0]);
+        $this->match($s['toros'], $s['rayos'], '2026-10-22 18:00:00', [1, 1]);
+        $url = "/api/feed/tournaments/{$s['mine']->id}/stats";
+
+        $rows = collect($this->getJson($url, $this->headerFor($s['user']))->assertOk()->json('groups.0.rows'))->keyBy('registration_id');
+
+        $this->assertSame(7, $rows[$s['halcones']->id]['win_streak']);
+        $this->assertCount(5, $rows[$s['halcones']->id]['form']);
+        $this->assertSame(0, $rows[$s['toros']->id]['win_streak']);
+        $this->assertSame(0, $rows[$s['rayos']->id]['win_streak']);
     }
 
     public function test_requires_a_session(): void
