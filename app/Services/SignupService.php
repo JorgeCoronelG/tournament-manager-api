@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\Repositories\AuthRepositoryInterface;
+use App\Contracts\Services\BlockedIdentityServiceInterface;
 use App\Contracts\Services\PhotoProcessorInterface;
 use App\Contracts\Services\SignupServiceInterface;
 use App\Contracts\Services\UserServiceInterface;
@@ -35,7 +36,13 @@ class SignupService implements SignupServiceInterface
         protected UserServiceInterface $userService,
         protected AuthRepositoryInterface $authRepository,
         protected PhotoProcessorInterface $photoProcessor,
+        protected BlockedIdentityServiceInterface $blockedIdentityService,
     ) {}
+
+    public function assertCanRegister(string $email): void
+    {
+        $this->blockedIdentityService->assertAllowed($email);
+    }
 
     /**
      * @return array{user: User, token: string}
@@ -44,6 +51,8 @@ class SignupService implements SignupServiceInterface
      */
     public function register(SignupData $data): array
     {
+        $this->assertCanRegister($data->email);
+
         // La foto se procesa y guarda antes de la transacción; si algo falla después, se borra.
         $disk = Storage::disk('public');
         $path = self::PHOTO_DIRECTORY.'/'.Str::uuid().'.webp';

@@ -59,40 +59,6 @@ class UserStatusAndDeleteTest extends TestCase
             ->assertExactJson(['code' => 403, 'error' => Message::CANNOT_MODIFY_SELF]);
     }
 
-    public function test_deletes_a_user(): void
-    {
-        [, $token] = $this->actingAsSuperadmin();
-        $user = User::factory()->create();
-        $user->roles()->attach($this->createRole(RoleEnum::LEAGUE_ADMIN));
-        $user->createToken('device');
-
-        $this->deleteJson("/api/users/{$user->id}", [], $this->authHeader($token))
-            ->assertNoContent();
-
-        $this->assertSoftDeleted($user);
-        $this->assertSame(0, $user->tokens()->count());
-    }
-
-    public function test_cannot_delete_a_superadmin(): void
-    {
-        [, $token] = $this->actingAsSuperadmin();
-        $other = User::factory()->create();
-        $other->roles()->attach($this->createRole(RoleEnum::SUPERADMIN));
-
-        $this->deleteJson("/api/users/{$other->id}", [], $this->authHeader($token))
-            ->assertStatus(403)
-            ->assertExactJson(['code' => 403, 'error' => Message::SUPERADMIN_PROTECTED]);
-    }
-
-    public function test_a_superadmin_cannot_delete_itself(): void
-    {
-        [$superadmin, $token] = $this->actingAsSuperadmin();
-
-        $this->deleteJson("/api/users/{$superadmin->id}", [], $this->authHeader($token))
-            ->assertStatus(403)
-            ->assertExactJson(['code' => 403, 'error' => Message::CANNOT_MODIFY_SELF]);
-    }
-
     public function test_a_deleted_user_is_no_longer_visible(): void
     {
         [, $token] = $this->actingAsSuperadmin();

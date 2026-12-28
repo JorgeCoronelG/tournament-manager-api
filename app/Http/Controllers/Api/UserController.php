@@ -67,15 +67,6 @@ class UserController extends BaseApiController
         return $this->showOne(new UserResource($user));
     }
 
-    public function destroy(Request $request, int $id): Response
-    {
-        /** @var User $actingUser */
-        $actingUser = $request->user();
-        $this->userService->deleteUser($id, $actingUser);
-
-        return $this->noContentResponse();
-    }
-
     public function resendInvitation(int $id): JsonResponse
     {
         $user = $this->userService->resendInvitation($id);

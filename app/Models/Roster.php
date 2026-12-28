@@ -60,7 +60,7 @@ class Roster extends Model
      */
     public function requestedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'requested_by_user_id');
+        return $this->belongsTo(User::class, 'requested_by_user_id')->withTrashed();
     }
 
     /**
@@ -68,7 +68,7 @@ class Roster extends Model
      */
     public function removedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'removed_by_user_id');
+        return $this->belongsTo(User::class, 'removed_by_user_id')->withTrashed();
     }
 
     /**

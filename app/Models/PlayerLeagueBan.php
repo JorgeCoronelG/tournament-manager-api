@@ -27,7 +27,7 @@ class PlayerLeagueBan extends Model
      */
     public function bannedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'banned_by_user_id');
+        return $this->belongsTo(User::class, 'banned_by_user_id')->withTrashed();
     }
 
     /**
@@ -35,6 +35,6 @@ class PlayerLeagueBan extends Model
      */
     public function liftedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'lifted_by_user_id');
+        return $this->belongsTo(User::class, 'lifted_by_user_id')->withTrashed();
     }
 }

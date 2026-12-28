@@ -22,6 +22,8 @@ class SignupController extends BaseApiController
      */
     public function check(SignupCheckRequest $request): Response
     {
+        $this->signupService->assertCanRegister($request->string('email')->toString());
+
         return $this->noContentResponse();
     }
 

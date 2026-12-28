@@ -105,7 +105,7 @@ class RosterService extends BaseService implements RosterServiceInterface
     public function findPlayerByCode(string $userCode): Player
     {
         $player = Player::query()
-            ->whereHas('user', fn ($user) => $user->where('user_code', mb_strtoupper(trim($userCode))))
+            ->whereHas('user', fn ($user) => $user->withoutTrashed()->where('user_code', mb_strtoupper(trim($userCode))))
             ->with('user')
             ->first();
 

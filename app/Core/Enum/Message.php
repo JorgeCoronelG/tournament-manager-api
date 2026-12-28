@@ -50,6 +50,11 @@ class Message
 
     public const INVALID_ROLE = 'El rol indicado no es válido.';
 
+    public const ACCOUNT_DELETION_PASSWORD_INVALID = 'La contraseña no es correcta.';
+
+    // Neutro a propósito: no revela que hubo un veto o una sanción.
+    public const IDENTITY_BLOCKED = 'No fue posible completar el registro. Contacta a tu liga.';
+
     public const TOURNAMENT_NAME_TAKEN = 'El nombre ya está en uso en esta liga.';
 
     public const TOURNAMENT_FINISHED_NOT_EDITABLE = 'Un torneo finalizado no se puede editar.';

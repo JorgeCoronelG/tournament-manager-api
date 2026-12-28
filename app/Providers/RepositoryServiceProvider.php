@@ -35,6 +35,7 @@ class RepositoryServiceProvider extends ServiceProvider
         'BillingPeriodRepositoryInterface' => 'BillingPeriodRepository',
         'FeedRepositoryInterface' => 'FeedRepository',
         'SettingRepositoryInterface' => 'SettingRepository',
+        'AccountDeletionRepositoryInterface' => 'AccountDeletionRepository',
     ];
 
     /**

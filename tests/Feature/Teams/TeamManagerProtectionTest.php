@@ -11,19 +11,6 @@ class TeamManagerProtectionTest extends TestCase
 {
     use InteractsWithTeams, RefreshDatabase;
 
-    public function test_cannot_delete_a_user_who_manages_a_team(): void
-    {
-        [, $token] = $this->actingAsSuperadmin();
-        $manager = $this->createManagerUser();
-        Team::factory()->count(2)->create(['manager_user_id' => $manager->id]);
-
-        $this->deleteJson("/api/users/{$manager->id}", [], $this->authHeader($token))
-            ->assertStatus(422)
-            ->assertJsonPath('error', 'No se puede eliminar al usuario porque es delegado de 2 equipos. Reasigne primero el delegado.');
-
-        $this->assertNotSoftDeleted('users', ['id' => $manager->id]);
-    }
-
     public function test_cannot_remove_the_manager_role_from_a_team_manager(): void
     {
         [, $token] = $this->actingAsSuperadmin();
@@ -61,7 +48,7 @@ class TeamManagerProtectionTest extends TestCase
         Team::factory()->create(['manager_user_id' => $withDeletedTeam->id])->delete();
         $free = $this->createManagerUser();
 
-        $this->deleteJson("/api/users/{$withDeletedTeam->id}", [], $this->authHeader($token))->assertNoContent();
-        $this->deleteJson("/api/users/{$free->id}", [], $this->authHeader($token))->assertNoContent();
+        $this->deleteJson("/api/users/{$withDeletedTeam->id}/account", [], $this->authHeader($token))->assertNoContent();
+        $this->deleteJson("/api/users/{$free->id}/account", [], $this->authHeader($token))->assertNoContent();
     }
 }

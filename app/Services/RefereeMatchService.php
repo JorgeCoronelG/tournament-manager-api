@@ -92,7 +92,8 @@ class RefereeMatchService implements RefereeMatchServiceInterface
                 $player = $row->player;
                 $user = $player?->user;
 
-                if ($player === null || $user === null) {
+                // Una cuenta eliminada conserva su lugar en la plantilla, pero no puede jugar.
+                if ($player === null || $user === null || $user->trashed()) {
                     continue;
                 }
 
@@ -102,7 +103,7 @@ class RefereeMatchService implements RefereeMatchServiceInterface
                     'last_name' => $user->last_name,
                     'user_code' => $user->user_code,
                     'photo_url' => $user->photo_url,
-                    'birth_date' => $player->birth_date->toDateString(),
+                    'birth_date' => $player->birth_date?->toDateString(),
                     'jersey_number' => $row->jersey_number,
                     'qr_code' => $player->qr_code,
                     'status' => $row->status->value,
@@ -163,6 +164,11 @@ class RefereeMatchService implements RefereeMatchServiceInterface
     {
         if ($player === null) {
             return [ScanResult::UNKNOWN_QR, null];
+        }
+
+        // Su fila puede seguir activa (el lugar no se libera), pero una cuenta eliminada nunca es válida.
+        if ($player->user === null || $player->user->trashed()) {
+            return [ScanResult::NOT_REGISTERED, null];
         }
 
         if ($this->bannedPlayerIds((int) $tournament->league_id, [$player->id]) !== []) {

@@ -75,17 +75,6 @@ class LeagueAdminGuardsTest extends TestCase
             ->assertOk();
     }
 
-    public function test_cannot_delete_a_league_admin_with_leagues(): void
-    {
-        [, $token] = $this->actingAsSuperadmin();
-        $admin = $this->createLeagueAdmin();
-        League::factory()->create(['admin_user_id' => $admin->id]);
-
-        $this->deleteJson("/api/users/{$admin->id}", [], $this->authHeader($token))->assertStatus(422);
-
-        $this->assertNotSoftDeleted($admin);
-    }
-
     public function test_can_deactivate_a_league_admin_with_leagues(): void
     {
         [, $token] = $this->actingAsSuperadmin();
@@ -104,6 +93,6 @@ class LeagueAdminGuardsTest extends TestCase
         $admin = $this->createLeagueAdmin();
         League::factory()->create(['admin_user_id' => $admin->id])->delete();
 
-        $this->deleteJson("/api/users/{$admin->id}", [], $this->authHeader($token))->assertNoContent();
+        $this->deleteJson("/api/users/{$admin->id}/account", [], $this->authHeader($token))->assertNoContent();
     }
 }
