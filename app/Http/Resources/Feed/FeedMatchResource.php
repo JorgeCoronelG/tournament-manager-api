@@ -40,12 +40,33 @@ class FeedMatchResource extends JsonResource
             'away_score' => $match->away_score,
             'home_penalties' => $match->home_penalties,
             'away_penalties' => $match->away_penalties,
+            // Partido en curso según el celular del árbitro; `status` sigue en scheduled por las apps ya instaladas.
+            'live' => $this->live($match),
             // Rediseño de Inicio (Jorge, 17 dic 2026): grupo o liguilla, árbitro, global y ganador del cruce.
             'group' => $this->group($match),
             'referee' => $match->referee === null ? null : ['name' => trim($match->referee->first_name.' '.$match->referee->last_name)],
             'aggregate' => $this->aggregate($match),
             'winner_registration_id' => $this->winner($match),
             'decided_by' => $this->winner($match) === null ? null : $match->tie?->decided_by,
+        ];
+    }
+
+    /**
+     * @return array{started_at: string|null, period: string|null, home_score: int, away_score: int}|null
+     */
+    private function live(GameMatch $match): ?array
+    {
+        if (! $match->relationLoaded('liveGoals') || ! $match->isLive()) {
+            return null;
+        }
+
+        $score = $match->liveScore();
+
+        return [
+            'started_at' => $match->started_at?->toIso8601String(),
+            'period' => $match->live_period?->value,
+            'home_score' => $score['home'],
+            'away_score' => $score['away'],
         ];
     }
 

@@ -94,6 +94,12 @@ class MatchRepository extends BaseRepository implements MatchRepositoryInterface
             'walkover_registered_by_user_id' => null,
             'walkover_reason' => null,
         ]);
+
+        if ($homeScore === null) {
+            // Al anular el resultado vuelve a quedar por jugarse, no en vivo.
+            $match->forceFill(['started_at' => null, 'live_period' => null]);
+        }
+
         $match->saveOrFail();
 
         return $match;

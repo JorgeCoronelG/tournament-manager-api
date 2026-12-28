@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Core\Enum\MatchEventType;
+use App\Core\Enum\MatchLivePeriod;
 use App\Core\Enum\MatchPhase;
 use App\Core\Enum\MatchStatus;
 use App\Core\Enum\WalkoverCause;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -15,6 +18,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class GameMatch extends Model
 {
     use SoftDeletes;
+
+    /** Un partido que el árbitro inició y nunca cerró deja de salir en vivo después de estas horas. */
+    private const LIVE_MAX_HOURS = 6;
 
     protected $table = 'matches';
 
@@ -29,6 +35,8 @@ class GameMatch extends Model
     protected $casts = [
         'phase' => MatchPhase::class,
         'status' => MatchStatus::class,
+        'started_at' => 'datetime',
+        'live_period' => MatchLivePeriod::class,
         'match_datetime' => 'datetime',
         'scheduled_date' => 'date',
         'original_match_datetime' => 'datetime',
@@ -99,5 +107,41 @@ class GameMatch extends Model
     public function away(): BelongsTo
     {
         return $this->belongsTo(Registration::class, 'away_registration_id');
+    }
+
+    /**
+     * Goles y autogoles sin anular, para el marcador del partido en vivo.
+     *
+     * @return HasMany<MatchEvent, $this>
+     */
+    public function liveGoals(): HasMany
+    {
+        return $this->hasMany(MatchEvent::class, 'match_id')
+            ->where('is_voided', false)
+            ->whereIn('type', [MatchEventType::GOAL, MatchEventType::OWN_GOAL]);
+    }
+
+    /**
+     * El árbitro ya lo inició y todavía no tiene marcador final.
+     */
+    public function isLive(): bool
+    {
+        return $this->status === MatchStatus::SCHEDULED
+            && $this->started_at !== null
+            && $this->started_at->greaterThan(now()->subHours(self::LIVE_MAX_HOURS));
+    }
+
+    /**
+     * Marcador según los eventos recibidos; un autogol suma al rival.
+     *
+     * @return array{home: int, away: int}
+     */
+    public function liveScore(): array
+    {
+        $home = $this->liveGoals
+            ->filter(fn (MatchEvent $goal) => ($goal->registration_id === $this->home_registration_id) === ($goal->type === MatchEventType::GOAL))
+            ->count();
+
+        return ['home' => $home, 'away' => $this->liveGoals->count() - $home];
     }
 }

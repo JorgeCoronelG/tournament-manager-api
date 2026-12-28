@@ -54,6 +54,7 @@ class ServiceLogicServiceProvider extends ServiceProvider
         'PlayerProfileServiceInterface' => 'PlayerProfileService',
         'ManagerTeamSummaryServiceInterface' => 'ManagerTeamSummaryService',
         'RefereeMatchServiceInterface' => 'RefereeMatchService',
+        'MatchLiveNoticeServiceInterface' => 'MatchLiveNoticeService',
     ];
 
     /**
