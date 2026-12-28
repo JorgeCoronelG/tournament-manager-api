@@ -3,6 +3,7 @@
 namespace App\Contracts\Services;
 
 use App\Core\Enum\MatchEventType;
+use App\Core\Enum\MatchLivePeriod;
 use App\Core\Enum\MatchPeriod;
 use App\Core\Enum\ScanMethod;
 use App\Exceptions\CustomErrorException;
@@ -39,8 +40,10 @@ interface RefereeMatchServiceInterface
      * Guarda escaneos y eventos por client_uuid (reenviar el mismo lote no duplica nada) y, si viene, el marcador.
      * El resultado de cada escaneo lo calcula el servidor. Si el marcador no se puede guardar (ya lo capturó el
      * encargado o rompe una regla de penales), el resto se guarda igual y la respuesta dice por qué.
+     * `live` es el reloj del partido en curso: con él sale en vivo en Inicio y los dos equipos reciben los avisos de
+     * inicio, gol, tarjeta roja y final.
      *
-     * @param  array{scans: list<array{client_uuid: string, method: ScanMethod, scanned_code: string|null, player_id: int|null, scanned_at: string}>, events: list<array{client_uuid: string, registration_id: int, player_id: int|null, related_player_id: int|null, type: MatchEventType, minute: int|null, period: MatchPeriod|null, recorded_at: string, is_voided: bool}>, result: array{home_score: int, away_score: int, home_penalties: int|null, away_penalties: int|null}|null}  $payload
+     * @param  array{scans: list<array{client_uuid: string, method: ScanMethod, scanned_code: string|null, player_id: int|null, scanned_at: string}>, events: list<array{client_uuid: string, registration_id: int, player_id: int|null, related_player_id: int|null, type: MatchEventType, minute: int|null, period: MatchPeriod|null, recorded_at: string, is_voided: bool}>, live: array{started_at: string, period: MatchLivePeriod}|null, result: array{home_score: int, away_score: int, home_penalties: int|null, away_penalties: int|null}|null}  $payload
      * @return array{scans: list<array{client_uuid: string, result: string}>, events: int, result: array{status: string, message: string|null}}
      *
      * @throws CustomErrorException

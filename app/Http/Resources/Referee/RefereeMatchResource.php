@@ -23,8 +23,9 @@ class RefereeMatchResource extends JsonResource
         $match = $this->resource;
         $tournament = $match->tournament;
 
-        // La misma tarjeta de Inicio (grupo, ida o vuelta, global y ganador), sin la línea del árbitro: es él mismo.
-        $card = array_diff_key((new FeedMatchResource($match))->toArray($request), ['referee' => true]);
+        // La misma tarjeta de Inicio (grupo, ida o vuelta, global y ganador), sin la línea del árbitro (es él mismo) ni
+        // el marcador en vivo, que sale de su propio celular.
+        $card = array_diff_key((new FeedMatchResource($match))->toArray($request), ['referee' => true, 'live' => true]);
 
         return array_merge($card, [
             'tournament' => [
