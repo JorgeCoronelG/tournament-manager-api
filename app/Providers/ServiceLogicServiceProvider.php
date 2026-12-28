@@ -27,6 +27,7 @@ class ServiceLogicServiceProvider extends ServiceProvider
         'RosterServiceInterface' => 'RosterService',
         'GroupServiceInterface' => 'GroupService',
         'MatchServiceInterface' => 'MatchService',
+        'MatchLiveNoticeServiceInterface' => 'MatchLiveNoticeService',
         'StandingServiceInterface' => 'StandingService',
         'PlayoffServiceInterface' => 'PlayoffService',
         'ScheduleServiceInterface' => 'ScheduleService',
@@ -54,7 +55,6 @@ class ServiceLogicServiceProvider extends ServiceProvider
         'PlayerProfileServiceInterface' => 'PlayerProfileService',
         'ManagerTeamSummaryServiceInterface' => 'ManagerTeamSummaryService',
         'RefereeMatchServiceInterface' => 'RefereeMatchService',
-        'MatchLiveNoticeServiceInterface' => 'MatchLiveNoticeService',
     ];
 
     /**
