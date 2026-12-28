@@ -20,6 +20,9 @@ class ExpoPushChannel
 {
     public const ENDPOINT = 'https://exp.host/--/api/v2/push/send';
 
+    /** Tope de mensajes por petición en el servicio de Expo. */
+    private const MAX_MESSAGES = 100;
+
     public function send(object $notifiable, Notification $notification): void
     {
         if (! $notifiable instanceof User || ! method_exists($notification, 'toExpoPush')) {
@@ -35,14 +38,32 @@ class ExpoPushChannel
         /** @var array{title: string, body: string, data?: array<string, mixed>} $message */
         $message = $notification->toExpoPush($notifiable);
 
-        $messages = array_map(fn (string $token): array => [
+        $this->deliver(array_map(fn (string $token): array => [
             'to' => $token,
             'title' => $message['title'],
             'body' => $message['body'],
             'data' => $message['data'] ?? (object) [],
             'sound' => 'default',
-        ], $tokens);
+        ], $tokens));
+    }
 
+    /**
+     * Manda mensajes ya armados (uno por celular) en lotes del tamaño que acepta Expo.
+     *
+     * @param  list<array<string, mixed>>  $messages
+     */
+    public function deliver(array $messages): void
+    {
+        foreach (array_chunk($messages, self::MAX_MESSAGES) as $batch) {
+            $this->post($batch);
+        }
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $messages
+     */
+    private function post(array $messages): void
+    {
         try {
             $response = Http::acceptJson()->timeout(5)->post(self::ENDPOINT, $messages);
         } catch (Throwable $e) {
@@ -66,8 +87,8 @@ class ExpoPushChannel
         $gone = [];
         foreach (array_values($tickets) as $i => $ticket) {
             $details = is_array($ticket) ? ($ticket['details'] ?? null) : null;
-            if (is_array($details) && ($details['error'] ?? null) === 'DeviceNotRegistered' && isset($tokens[$i])) {
-                $gone[] = $tokens[$i];
+            if (is_array($details) && ($details['error'] ?? null) === 'DeviceNotRegistered' && isset($messages[$i])) {
+                $gone[] = $messages[$i]['to'];
             }
         }
         if ($gone !== []) {

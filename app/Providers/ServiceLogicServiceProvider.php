@@ -27,6 +27,7 @@ class ServiceLogicServiceProvider extends ServiceProvider
         'RosterServiceInterface' => 'RosterService',
         'GroupServiceInterface' => 'GroupService',
         'MatchServiceInterface' => 'MatchService',
+        'MatchLiveNoticeServiceInterface' => 'MatchLiveNoticeService',
         'StandingServiceInterface' => 'StandingService',
         'PlayoffServiceInterface' => 'PlayoffService',
         'ScheduleServiceInterface' => 'ScheduleService',

@@ -43,6 +43,7 @@ class FeedRepository implements FeedRepositoryInterface
             'group',
             'referee',
             'tie.matches',
+            'liveGoals',
         ];
     }
 
@@ -211,10 +212,12 @@ class FeedRepository implements FeedRepositoryInterface
             ->leftJoin('users as u', 'u.id', '=', 'p.user_id')
             ->leftJoin('players as rp', 'rp.id', '=', 'e.related_player_id')
             ->leftJoin('users as ru', 'ru.id', '=', 'rp.user_id')
+            // El minuto vuelve a empezar en cada tiempo: primero se ordena por tiempo.
+            ->orderByRaw("CASE e.period WHEN 'second_half' THEN 2 WHEN 'extra_first' THEN 3 WHEN 'extra_second' THEN 4 ELSE 1 END")
             ->orderByRaw('e.minute is null, e.minute')
             ->orderBy('e.id')
             ->get([
-                'e.id', 'e.type', 'e.minute', 'e.registration_id', 'e.player_id', 'e.related_player_id',
+                'e.id', 'e.type', 'e.minute', 'e.period', 'e.registration_id', 'e.player_id', 'e.related_player_id',
                 'u.first_name', 'u.last_name', 'ru.first_name as related_first_name', 'ru.last_name as related_last_name',
             ])
             ->map(function (stdClass $event) use ($match): array {
@@ -226,6 +229,7 @@ class FeedRepository implements FeedRepositoryInterface
                     'id' => self::int($event->id),
                     'type' => self::string($event->type),
                     'minute' => self::nullableInt($event->minute),
+                    'period' => $event->period === null ? null : self::string($event->period),
                     'registration_id' => $registrationId,
                     'player' => $playerId === null ? null : [
                         'player_id' => $playerId,

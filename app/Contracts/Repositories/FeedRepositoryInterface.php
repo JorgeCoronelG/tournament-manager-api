@@ -84,7 +84,7 @@ interface FeedRepositoryInterface
     /**
      * Eventos no anulados del partido con el nombre y el dorsal del jugador, en orden de minuto.
      *
-     * @return BaseCollection<int, array{id: int, type: string, minute: int|null, registration_id: int, player: array{player_id: int, name: string, jersey_number: int|null}|null, related_player: array{player_id: int, name: string, jersey_number: int|null}|null}>
+     * @return BaseCollection<int, array{id: int, type: string, minute: int|null, period: string|null, registration_id: int, player: array{player_id: int, name: string, jersey_number: int|null}|null, related_player: array{player_id: int, name: string, jersey_number: int|null}|null}>
      */
     public function eventsOf(GameMatch $match): BaseCollection;
 
