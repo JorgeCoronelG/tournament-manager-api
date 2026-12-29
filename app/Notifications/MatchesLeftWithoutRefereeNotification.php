@@ -2,7 +2,7 @@
 
 namespace App\Notifications;
 
-use App\Helpers\ShortDate;
+use App\Helpers\LongDate;
 use App\Models\GameMatch;
 use App\Models\League;
 use App\Models\User;
@@ -40,7 +40,7 @@ class MatchesLeftWithoutRefereeNotification extends Notification
             $away = $match->away?->team->name ?? 'Por definir';
             $date = $match->match_datetime === null
                 ? 'sin fecha'
-                : ShortDate::format($match->match_datetime).', '.$match->match_datetime->format('g:i a');
+                : LongDate::format($match->match_datetime).', '.$match->match_datetime->format('g:i a');
 
             $mail->line("- {$home} vs {$away} ({$match->tournament?->name}): {$date}");
         }

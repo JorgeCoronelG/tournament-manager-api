@@ -336,7 +336,7 @@ class AccountDeletionTest extends TestCase
         Notification::assertSentTo($admin, function (MatchesLeftWithoutRefereeNotification $mail) use ($admin): bool {
             $text = implode(' ', $mail->toMail($admin)->introLines);
 
-            return str_contains($text, '29 oct, 8:00 pm') && str_contains($text, 'sin fecha');
+            return str_contains($text, '29 de octubre, 8:00 pm') && str_contains($text, 'sin fecha');
         });
     }
 
