@@ -68,6 +68,16 @@ Corre solo, todos los días a las **03:00 hora de México**. Está definido en `
 
 En desarrollo no hay scheduler corriendo: usar `docker compose exec app php artisan billing:generate`.
 
+## Avisos de cobro por correo
+
+`php artisan billing:notify` avisa al administrador de cada liga (un correo por liga y por tipo): próximo cobro (`upcoming`), pago pendiente el día que inicia el periodo (`grace_started`) y torneo suspendido (`blocked`). Corre todos los días a las **09:00 hora de México**; a las 12:00 y a las 17:00 se repite para reintentar los correos que fallaron. Lo enviado queda en `billing_notifications` y no se repite, tampoco si se deshace un pago.
+
+- Ver qué enviaría hoy, sin enviar ni guardar nada: `docker compose ... exec -u www-data api php artisan billing:notify --dry-run`
+- Resultado en el log: `billing:notify: X avisos enviados, Y omitidos, Z con error.` Los conteos son por correo.
+- Una fila de `billing_notifications` con `sent_at` nulo es un envío interrumpido a la mitad: no se reintenta solo, para no duplicar. Al borrarla, se vuelve a enviar si se ejecuta el mismo día.
+- Si `billing_contact` es un teléfono, los correos de pago pendiente y de suspensión llevan un botón de WhatsApp con el mensaje ya escrito. Si es otra cosa se muestra como texto y, si está vacío, sale `contacto@veltosports.com`.
+- Ajustes en la tabla `settings` (`value` es JSON), sin desplegar: `billing_reminder_days` (3) y `billing_notification_types` (`["upcoming", "grace_started", "blocked"]`; quitar uno lo apaga y `[]` los apaga todos).
+
 ## Detener y limpiar Docker
 
 ```

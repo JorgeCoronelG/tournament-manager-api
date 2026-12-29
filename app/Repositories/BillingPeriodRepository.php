@@ -161,6 +161,18 @@ class BillingPeriodRepository extends BaseRepository implements BillingPeriodRep
         return $tournaments;
     }
 
+    public function findPendingStartingOn(CarbonImmutable $date): Collection
+    {
+        return $this->entity->newQuery()
+            ->where('payment_status', PaymentStatus::PENDING)
+            ->where('starts_on', $date->toDateString())
+            ->whereHas('tournament')
+            ->with(['adjuster', 'payer', 'tournament.league.admin'])
+            ->orderBy('league_id')
+            ->orderBy('tournament_id')
+            ->get();
+    }
+
     public function findByTournament(int $tournamentId): Collection
     {
         return $this->entity->newQuery()->with(['adjuster', 'payer'])->where('tournament_id', $tournamentId)->orderBy('number')->get();
