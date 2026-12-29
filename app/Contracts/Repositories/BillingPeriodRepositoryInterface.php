@@ -54,6 +54,13 @@ interface BillingPeriodRepositoryInterface extends BaseRepositoryInterface
     public function oldestPendingByLeague(int $leagueId): array;
 
     /**
+     * Periodos pendientes que inician ese día, de torneos no eliminados, con su torneo, liga y administrador.
+     *
+     * @return Collection<int, BillingPeriod>
+     */
+    public function findPendingStartingOn(CarbonImmutable $date): Collection;
+
+    /**
      * El periodo con la fila bloqueada; solo dentro de una transacción.
      */
     public function lockById(int $id): BillingPeriod;

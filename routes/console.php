@@ -26,3 +26,11 @@ Schedule::command('billing:generate')
     ->timezone('America/Mexico_City')
     ->withoutOverlapping()
     ->onFailure(fn () => Log::error('billing:generate: la ejecución programada terminó con error.'));
+
+// Después de billing:generate, para que los periodos del día ya existan. Las pasadas de las 12:00 y las 17:00 solo
+// reintentan lo que falló o completan lo nuevo del día: lo ya avisado no se repite.
+Schedule::command('billing:notify')
+    ->cron('0 9,12,17 * * *')
+    ->timezone('America/Mexico_City')
+    ->withoutOverlapping()
+    ->onFailure(fn () => Log::error('billing:notify: la ejecución programada terminó con error.'));
