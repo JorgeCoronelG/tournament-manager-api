@@ -8,6 +8,7 @@ use App\Core\Enum\LeagueRefereeStatus;
 use App\Core\Enum\MatchStatus;
 use App\Core\Enum\PaymentStatus;
 use App\Core\Enum\RosterStatus;
+use App\Core\Enum\SanctionStatus;
 use App\Core\Enum\TournamentStatus;
 use App\Models\GameMatch;
 use App\Models\League;
@@ -104,7 +105,7 @@ class AccountDeletionRepository implements AccountDeletionRepositoryInterface
         $sanctions = DB::table('sanctions')
             ->join('tournaments', 'tournaments.id', '=', 'sanctions.tournament_id')
             ->whereIn('sanctions.player_id', $playerIds)
-            ->where('sanctions.is_completed', false)
+            ->where('sanctions.status', SanctionStatus::ACTIVE->value)
             ->whereNull('sanctions.deleted_at')
             ->distinct()
             ->pluck('tournaments.league_id');

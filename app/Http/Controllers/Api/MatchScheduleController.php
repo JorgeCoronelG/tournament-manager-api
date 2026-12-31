@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Contracts\Services\MatchScheduleServiceInterface;
+use App\Contracts\Services\SanctionServiceInterface;
 use App\Core\BaseApiController;
 use App\Http\Requests\Matches\SwapMatchScheduleRequest;
 use App\Http\Requests\Matches\UpdateMatchScheduleRequest;
@@ -19,13 +20,16 @@ use Illuminate\Http\Response;
  */
 class MatchScheduleController extends BaseApiController
 {
-    public function __construct(protected MatchScheduleServiceInterface $schedule) {}
+    public function __construct(
+        protected MatchScheduleServiceInterface $schedule,
+        protected SanctionServiceInterface $sanctions,
+    ) {}
 
     public function update(UpdateMatchScheduleRequest $request, League $league, GameMatch $match): JsonResponse
     {
         $result = $this->schedule->update($league, $match, $request->changes());
 
-        return $this->successResponse((new MatchResource($result['match']))->resolve() + ['warnings' => $result['warnings']], Response::HTTP_OK);
+        return $this->successResponse($this->resource($result['match'])->resolve() + ['warnings' => $result['warnings']], Response::HTTP_OK);
     }
 
     public function swap(SwapMatchScheduleRequest $request, League $league, GameMatch $match): JsonResponse
@@ -33,10 +37,18 @@ class MatchScheduleController extends BaseApiController
         $result = $this->schedule->swap($league, $match, $request->withMatchId());
 
         return $this->successResponse([
-            'match' => (new MatchResource($result['match']))->resolve(),
-            'with_match' => (new MatchResource($result['with_match']))->resolve(),
+            'match' => $this->resource($result['match'])->resolve(),
+            'with_match' => $this->resource($result['with_match'])->resolve(),
             'warnings' => $result['warnings'],
         ], Response::HTTP_OK);
+    }
+
+    private function resource(GameMatch $match): MatchResource
+    {
+        $resource = new MatchResource($match);
+        $tournament = $match->tournament;
+
+        return $tournament === null ? $resource : $resource->withSanctions($this->sanctions->matchFlags($tournament));
     }
 
     public function availableSlots(Request $request, League $league, GameMatch $match): JsonResponse

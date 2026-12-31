@@ -132,7 +132,7 @@ class AccountDeletionTest extends TestCase
     {
         DB::table('sanctions')->insert([
             'player_id' => $player->id, 'tournament_id' => $tournament->id, 'suspension_matches' => 2,
-            'is_completed' => $completed, 'created_at' => now(), 'updated_at' => now(),
+            'status' => $completed ? 'completed' : 'active', 'reason' => 'Roja directa', 'created_at' => now(), 'updated_at' => now(),
         ]);
     }
 

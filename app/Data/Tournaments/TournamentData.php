@@ -5,6 +5,7 @@ namespace App\Data\Tournaments;
 use App\Core\Enum\Sport;
 use App\Core\Enum\TournamentGender;
 use Spatie\LaravelData\Data;
+use Spatie\LaravelData\Optional;
 
 class TournamentData extends Data
 {
@@ -22,5 +23,7 @@ class TournamentData extends Data
         public ?int $walkover_goals = null,
         /** @var list<string>|null */
         public ?array $tiebreakers = null,
+        /** null es «sin límite»; Optional, que no vino en la petición (y toArray() lo omite). */
+        public int|null|Optional $yellow_card_limit = new Optional,
     ) {}
 }

@@ -110,7 +110,7 @@ class MobileManagerSummaryTest extends TestCase
 
         DB::table('sanctions')->insert([
             'player_id' => $suspended->id, 'tournament_id' => $tournament->id, 'match_id' => $played->id,
-            'suspension_matches' => 2, 'is_completed' => false, 'is_permanent' => false,
+            'suspension_matches' => 2, 'status' => 'active', 'reason' => 'Roja directa',
             'created_at' => now(), 'updated_at' => now(),
         ]);
 
@@ -126,6 +126,7 @@ class MobileManagerSummaryTest extends TestCase
         $this->assertSame(1, $players[$suspended->id]['red_cards']);
         $this->assertSame('suspended', $players[$suspended->id]['eligibility']);
         $this->assertSame(2, $players[$suspended->id]['suspension_matches_left']);
+        $this->assertSame(['type' => 'matches', 'matches_left' => 2, 'ends_on' => null], $players[$suspended->id]['suspension']);
         $this->assertSame(0, $players[$removed->id]['goals']);
 
         $response

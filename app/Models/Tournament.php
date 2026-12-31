@@ -38,6 +38,10 @@ class Tournament extends Model
 
     public const MAX_WALKOVER_GOALS = 99;
 
+    public const MIN_YELLOW_CARD_LIMIT = 1;
+
+    public const MAX_YELLOW_CARD_LIMIT = 50;
+
     public const DEFAULT_MATCH_DURATION_MINUTES = 60;
 
     public const MIN_MATCH_DURATION_MINUTES = 20;
@@ -73,6 +77,7 @@ class Tournament extends Model
         'match_duration_minutes',
         'tiebreakers',
         'walkover_goals',
+        'yellow_card_limit',
     ];
 
     /**
@@ -86,6 +91,7 @@ class Tournament extends Model
         'schedule_start_date' => 'date',
         'tiebreakers' => 'array',
         'walkover_goals' => 'integer',
+        'yellow_card_limit' => 'integer',
         'league_plan_id' => 'integer',
         'plan_id' => 'integer',
         'max_teams' => 'integer',
@@ -151,6 +157,14 @@ class Tournament extends Model
     public function matches(): HasMany
     {
         return $this->hasMany(GameMatch::class);
+    }
+
+    /**
+     * @return HasMany<Sanction, $this>
+     */
+    public function sanctions(): HasMany
+    {
+        return $this->hasMany(Sanction::class);
     }
 
     /**

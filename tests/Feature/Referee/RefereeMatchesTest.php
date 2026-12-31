@@ -168,7 +168,7 @@ class RefereeMatchesTest extends TestCase
         ]);
         DB::table('sanctions')->insert([
             'player_id' => $suspended->id, 'tournament_id' => $tournament->id, 'suspension_matches' => 1,
-            'is_completed' => false, 'is_permanent' => false, 'created_at' => now(), 'updated_at' => now(),
+            'status' => 'active', 'reason' => 'Roja directa', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
         $response = $this->getJson("/api/referee/matches/{$match->id}/rosters", $this->headerFor($referee))
