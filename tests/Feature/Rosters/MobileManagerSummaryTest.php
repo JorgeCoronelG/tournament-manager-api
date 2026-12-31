@@ -142,6 +142,64 @@ class MobileManagerSummaryTest extends TestCase
             ->assertJsonPath('matches.1.goals_for', null);
     }
 
+    public function test_playoff_matches_tell_the_leg_the_penalties_and_who_went_through(): void
+    {
+        $tournament = $this->mixedTournament(['status' => TournamentStatus::PLAYOFFS]);
+        [$registration, $manager] = $this->registrationWithManager($tournament);
+        [$rival, $rivalManager] = $this->registrationWithManager($tournament);
+        $group = fn (string $name): int => DB::table('tournament_groups')->insertGetId([
+            'tournament_id' => $tournament->id, 'name' => $name, 'type' => 'playoff', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $cup = $group('Recopa');
+        $tie = DB::table('playoff_ties')->insertGetId([
+            'group_id' => $cup, 'round_index' => 1, 'bracket_position' => 1,
+            'registration_a_id' => $registration->id, 'registration_b_id' => $rival->id, 'winner_registration_id' => $registration->id,
+            'decided_by' => 'penalties', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $playoff = ['phase' => MatchPhase::SEMIFINAL, 'group_id' => $cup, 'tie_id' => $tie, 'matchday' => null];
+        $first = $this->match($rival, $registration, now()->subDays(8)->toDateTimeString(), [2, 1]);
+        $first->forceFill([...$playoff, 'leg' => 1])->save();
+        $second = $this->match($registration, $rival, now()->subDay()->toDateTimeString(), [2, 1]);
+        $second->forceFill([...$playoff, 'leg' => 2, 'home_penalties' => 4, 'away_penalties' => 3])->save();
+
+        $this->getJson($this->url($registration), $this->headerFor($manager))->assertOk()
+            ->assertJsonPath('matches.0.leg', 1)
+            ->assertJsonPath('matches.0.aggregate', null)
+            ->assertJsonPath('matches.0.tie_result', null)
+            ->assertJsonPath('matches.1.leg', 2)
+            ->assertJsonPath('matches.1.penalties_for', 4)
+            ->assertJsonPath('matches.1.penalties_against', 3)
+            ->assertJsonPath('matches.1.aggregate', ['for' => 3, 'against' => 3])
+            ->assertJsonPath('matches.1.tie_result', 'won')
+            ->assertJsonPath('matches.1.playoff_name', null);
+
+        // El rival ve lo mismo al revés; con dos liguillas, el partido dice de cuál es.
+        $group('Campeonato');
+        $second->forceFill(['is_walkover' => true])->save();
+        $this->getJson($this->url($rival), $this->headerFor($rivalManager))->assertOk()
+            ->assertJsonPath('matches.1.penalties_for', 3)
+            ->assertJsonPath('matches.1.aggregate', ['for' => 3, 'against' => 3])
+            ->assertJsonPath('matches.1.tie_result', 'lost')
+            ->assertJsonPath('matches.1.is_walkover', true)
+            ->assertJsonPath('matches.1.playoff_name', 'Recopa');
+    }
+
+    public function test_a_live_match_has_its_partial_score_from_the_side_of_the_team(): void
+    {
+        $tournament = $this->mixedTournament(['status' => TournamentStatus::IN_PROGRESS]);
+        [$registration, $manager] = $this->registrationWithManager($tournament);
+        $rival = $this->rival($tournament, 'Rayos FC');
+        $scorer = $this->player();
+        $this->rosterRow($registration, $scorer, RosterStatus::ACTIVE, 9);
+        $match = $this->match($rival, $registration, now()->subMinutes(20)->toDateTimeString());
+        $match->forceFill(['started_at' => now()->subMinutes(20), 'live_period' => 'first_half'])->save();
+        $this->event($match, $registration, $scorer, 'goal');
+
+        $this->getJson($this->url($registration), $this->headerFor($manager))->assertOk()
+            ->assertJsonPath('matches.0.live', ['period' => 'first_half', 'goals_for' => 1, 'goals_against' => 0])
+            ->assertJsonPath('matches.0.goals_for', null);
+    }
+
     public function test_banned_players_show_up_as_banned(): void
     {
         $tournament = $this->mixedTournament(['status' => TournamentStatus::IN_PROGRESS]);

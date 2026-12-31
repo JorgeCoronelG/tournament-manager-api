@@ -18,8 +18,9 @@ class LeagueAdminGuardsTest extends TestCase
     private function bodyFor(User $user, array $roles): array
     {
         return [
-            'first_name' => $user->first_name,
-            'last_name' => $user->last_name,
+            // Fijos: Faker a veces da nombres de 2 letras y la edición pide mínimo 3.
+            'first_name' => 'Mario',
+            'last_name' => 'Aguilar',
             'email' => $user->email,
             'roles' => $roles,
             'is_active' => true,

@@ -95,6 +95,8 @@ class Message
 
     public const PLAYER_NOT_FOUND = 'No existe el registro.';
 
+    public const PLAYER_CODE_WITHOUT_PROFILE = 'Esta persona todavía no tiene perfil de jugador. Pídele que toque "Quiero jugar también" en su perfil.';
+
     public const PLAYER_PROFILE_EXISTS = 'Tu cuenta ya tiene perfil de jugador.';
 
     public const REGISTRATION_TOURNAMENT_NOT_PLANNING = 'Solo se pueden inscribir equipos en un torneo en planeación.';

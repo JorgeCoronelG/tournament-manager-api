@@ -85,6 +85,18 @@ class BecomePlayerTest extends TestCase
             ->assertJsonPath('qr_code', $player->qr_code);
     }
 
+    public function test_replacing_a_photo_counts_as_a_photo_change(): void
+    {
+        $first = $this->createManagerUser(['phone' => '5511110000', 'photo_url' => null]);
+        $this->becomePlayer($first)->assertCreated()->assertJsonPath('photo_change_available_at', null);
+
+        // Se permite aunque la haya cambiado hoy, y los 30 días empiezan de nuevo.
+        $second = $this->createManagerUser(['phone' => '5511110001', 'photo_url' => 'users/photos/vieja.webp']);
+        $second->forceFill(['photo_changed_at' => now()->subDay()])->save();
+        $this->becomePlayer($second, ['phone' => ''])->assertCreated()
+            ->assertJsonPath('photo_change_available_at', now()->startOfDay()->addDays(30)->toDateString());
+    }
+
     public function test_the_phone_is_optional_when_the_account_already_has_one(): void
     {
         $referee = $this->referee(['phone' => '5599998888']);

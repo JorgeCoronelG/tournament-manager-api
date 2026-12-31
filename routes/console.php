@@ -34,3 +34,10 @@ Schedule::command('billing:notify')
     ->timezone('America/Mexico_City')
     ->withoutOverlapping()
     ->onFailure(fn () => Log::error('billing:notify: la ejecución programada terminó con error.'));
+
+// Recordatorios push de partidos, 3 días y 1 día antes.
+Schedule::command('matches:remind')
+    ->dailyAt('10:00')
+    ->timezone('America/Mexico_City')
+    ->withoutOverlapping()
+    ->onFailure(fn () => Log::error('matches:remind: la ejecución programada terminó con error.'));

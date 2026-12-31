@@ -214,38 +214,36 @@ class LiveMatchTest extends TestCase
             array_column($pushes, 'to')
         );
         $this->assertSame('Empezó el partido', $pushes[0]['title']);
-        $this->assertSame('Halcones vs Toros', $pushes[0]['body']);
+        $this->assertSame("Halcones vs Toros\nSíguelo en vivo", $pushes[0]['body']);
         $this->assertSame(['type' => 'match_started', 'match_id' => $this->match->id], $pushes[0]['data']);
+        $this->assertSame("match-{$this->match->id}", $pushes[0]['tag']);
+        $this->assertSame("match-{$this->match->id}", $pushes[0]['collapseId']);
 
         // El mismo envío otra vez (se perdió la respuesta) y el cambio de tiempo no avisan de nuevo.
         $this->sync(['live' => $live]);
         $this->sync(['live' => [...$live, 'period' => 'halftime']]);
         $this->assertCount(3, $this->pushes());
 
-        $goal = $this->event('own_goal', $this->away, $this->awayPlayer);
-        $this->sync(['events' => [$goal]]);
-        $this->sync(['events' => [$goal]]);
+        // Los goles y las tarjetas ya no avisan: se ven en la línea del tiempo.
+        $this->sync(['events' => [
+            $this->event('own_goal', $this->away, $this->awayPlayer),
+            $this->event('red_card', $this->away, $this->awayPlayer),
+        ]]);
+        $this->assertCount(3, $this->pushes());
+
+        $this->sync(['result' => ['home_score' => 1, 'away_score' => 0]]);
+        $this->sync(['result' => ['home_score' => 1, 'away_score' => 0]]);
         $pushes = $this->pushes();
         $this->assertCount(6, $pushes);
-        $this->assertSame('Gol de Halcones', $pushes[5]['title']);
-        $this->assertSame('Autogol de Ana Prueba. Halcones 1 - 0 Toros', $pushes[5]['body']);
-
-        $this->sync(['events' => [$this->event('red_card', $this->away, $this->awayPlayer), $this->event('yellow_card', $this->home, $this->homePlayer)]]);
-        $pushes = $this->pushes();
-        $this->assertCount(9, $pushes);
-        $this->assertSame('Tarjeta roja para Toros', $pushes[8]['title']);
-
-        $this->sync(['result' => ['home_score' => 1, 'away_score' => 0]]);
-        $this->sync(['result' => ['home_score' => 1, 'away_score' => 0]]);
-        $pushes = $this->pushes();
-        $this->assertCount(12, $pushes);
-        $this->assertSame('Terminó el partido', $pushes[11]['title']);
-        $this->assertSame('Halcones 1 - 0 Toros', $pushes[11]['body']);
+        $this->assertSame('Terminó el partido', $pushes[5]['title']);
+        $this->assertSame("Halcones 1 - 0 Toros\nMira el resumen", $pushes[5]['body']);
+        // Mismo identificador que el del inicio: ocupa su lugar en el celular.
+        $this->assertSame("match-{$this->match->id}", $pushes[5]['tag']);
     }
 
     public function test_what_arrives_late_does_not_flood_the_phones(): void
     {
-        // Sin señal en la cancha: el inicio y un gol viejos llegan junto con un gol reciente.
+        // Sin señal en la cancha: el inicio llega 40 minutos tarde junto con los goles.
         $live = $this->live();
         $old = $this->event('goal', $this->home, $this->homePlayer);
         $this->travel(40)->minutes();
@@ -255,9 +253,7 @@ class LiveMatchTest extends TestCase
             $this->event('goal', $this->away, $this->awayPlayer, 39),
         ]]);
 
-        $this->assertSame(['match_goal'], $this->pushTypes());
-        $this->assertCount(2, $this->pushes());
-        $this->assertSame('Ana Prueba. Halcones 2 - 1 Toros', $this->pushes()[0]['body']);
+        $this->assertSame([], $this->pushes());
     }
 
     public function test_a_whole_match_sent_at_the_end_only_announces_the_result(): void

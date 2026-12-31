@@ -30,6 +30,7 @@ class MeTest extends TestCase
                 'phone' => $user->phone,
                 'user_code' => $user->user_code,
                 'photo_url' => $user->photo_url,
+                'photo_change_available_at' => null,
                 'birth_date' => null,
                 'gender' => null,
                 'roles' => [],

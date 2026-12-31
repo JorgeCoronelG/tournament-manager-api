@@ -30,6 +30,14 @@ Historial de este proyecto base. Al final se conserva, sin cambios, el historial
 
 ### Novedades
 
+- **Ajustes de la app del 29 de diciembre:** correr `php artisan migrate` (`users.photo_changed_at`, nula, y la tabla `match_reminders`; no toca datos).
+  - **Foto de perfil:** un cambio cada 30 días completos (hora de México). `POST /user/photo` responde 422 en `photo` («Podrás cambiar tu foto a partir del 27 de enero.») antes de ese día; la primera foto no cuenta y `POST /user/player-profile` siempre se permite, pero cuenta como cambio si ya tenía foto. Los datos del usuario agregan `photo_change_available_at` (Y-m-d o null) y cada jugador de `GET /referee/matches/{match}/rosters`, `photo_changed_at`.
+  - **Avisos del partido:** solo se avisan el inicio y el final, con textos nuevos y el mismo `tag` y `collapseId` (`match-{id}`) para que el del final reemplace al del inicio. Se quitan `match_goal` y `match_red_card`.
+  - **Recordatorios:** nuevo comando `matches:remind`, a diario a las 10:00 de México en el scheduler que ya existe: 3 días y 1 día antes, a jugadores que pueden jugar, delegados y árbitro asignado (`match_reminder`, con `role` y `match_id` si es un solo partido). Repetirlo no duplica avisos.
+  - **Mi equipo:** cada partido agrega `leg`, `is_walkover`, `penalties_for`, `penalties_against`, `aggregate`, `tie_result`, `playoff_name` y `live`, desde el lado del equipo. Los campos anteriores no cambian.
+  - **Tabla:** máximo 7 goleadores y 5 jugadores con tarjetas, ordenados por total de tarjetas, luego rojas y luego nombre.
+  - **Buscar jugador por clave:** si la clave es de una cuenta activa sin perfil de jugador responde 422 con un mensaje propio en lugar de 404.
+
 - **Avisos de cobro por correo al administrador de liga:** correr `php artisan migrate` (tabla `billing_notifications` y ajustes `billing_reminder_days` = 3 y `billing_notification_types` con los tres tipos). Nuevo comando `billing:notify` (`--dry-run` solo lista), programado a las 09:00 de México con reintentos a las 12:00 y 17:00: avisa 3 días antes de un cobro mayor a 0, el día que inicia un periodo pendiente (con la fecha límite) y el día que el torneo queda suspendido (con el contacto de Velto). Si `billing_contact` es un teléfono, los dos últimos llevan un botón de WhatsApp; vacío, muestran `contacto@veltosports.com`. Un correo por liga y por tipo, sin repetir; si el envío falla se reintenta en la siguiente pasada del día. Si se deshace un pago, los avisos de ese periodo no se reenvían. Sin cambios en la API. Ver README.
 
 - **Fechas con el mes completo en los correos:** el aviso de partidos sin árbitro dice «29 de octubre» en lugar de «29 oct» (`App\Helpers\LongDate`). Los mensajes del panel siguen con la fecha corta.
