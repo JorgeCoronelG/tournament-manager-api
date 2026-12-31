@@ -45,9 +45,9 @@ class FeedMatchResource extends JsonResource
             // Rediseño de Inicio (Jorge, 17 dic 2026): grupo o liguilla, árbitro, global y ganador del cruce.
             'group' => $this->group($match),
             'referee' => $match->referee === null ? null : ['name' => trim($match->referee->first_name.' '.$match->referee->last_name)],
-            'aggregate' => $this->aggregate($match),
-            'winner_registration_id' => $this->winner($match),
-            'decided_by' => $this->winner($match) === null ? null : $match->tie?->decided_by,
+            'aggregate' => $match->aggregateScore(),
+            'winner_registration_id' => $match->tieWinnerId(),
+            'decided_by' => $match->tieWinnerId() === null ? null : $match->tie?->decided_by,
         ];
     }
 
@@ -92,49 +92,6 @@ class FeedMatchResource extends JsonResource
             'type' => $type,
             'show' => $type !== 'regular_stage' || (is_numeric($count) && (int) $count > 1),
         ];
-    }
-
-    /**
-     * Global de un cruce de ida y vuelta, en la vuelta y con los dos partidos jugados.
-     *
-     * @return array{home: int, away: int}|null
-     */
-    private function aggregate(GameMatch $match): ?array
-    {
-        if ($match->leg !== 2 || $match->tie === null || $match->home_score === null || $match->away_score === null) {
-            return null;
-        }
-
-        $home = 0;
-        $away = 0;
-
-        foreach ($match->tie->matches as $leg) {
-            if ($leg->home_score === null || $leg->away_score === null) {
-                return null;
-            }
-
-            foreach ([[$leg->home_registration_id, (int) $leg->home_score], [$leg->away_registration_id, (int) $leg->away_score]] as [$registrationId, $goals]) {
-                if ($registrationId === $match->home_registration_id) {
-                    $home += $goals;
-                } elseif ($registrationId === $match->away_registration_id) {
-                    $away += $goals;
-                }
-            }
-        }
-
-        return ['home' => $home, 'away' => $away];
-    }
-
-    /**
-     * Ganador del cruce de liguilla, solo en el partido que lo decide (partido único o vuelta).
-     */
-    private function winner(GameMatch $match): ?int
-    {
-        if ($match->tie === null || $match->leg === 1) {
-            return null;
-        }
-
-        return $match->tie->winner_registration_id;
     }
 
     /**

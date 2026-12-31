@@ -60,7 +60,8 @@ class UpdateUserTest extends TestCase
         Notification::fake();
         [, $token] = $this->actingAsSuperadmin();
         $role = $this->createRole(RoleEnum::LEAGUE_ADMIN);
-        $user = User::factory()->unverified()->create();
+        // Nombre fijo: Faker a veces da uno de 2 letras ("Al") y la edición pide mínimo 3.
+        $user = User::factory()->unverified()->create(['first_name' => 'Mario', 'last_name' => 'Aguilar']);
         $user->roles()->attach($role);
 
         $this->putJson("/api/users/{$user->id}", [
@@ -81,7 +82,7 @@ class UpdateUserTest extends TestCase
     {
         [, $token] = $this->actingAsSuperadmin();
         $role = $this->createRole(RoleEnum::LEAGUE_ADMIN);
-        $user = User::factory()->create();
+        $user = User::factory()->create(['first_name' => 'Mario', 'last_name' => 'Aguilar']);
         $user->roles()->attach($role);
         $user->createToken('device');
 

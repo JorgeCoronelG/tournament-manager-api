@@ -25,9 +25,9 @@ class FeedService implements FeedServiceInterface
 
     private const FORM_LENGTH = 5;
 
-    private const TOP_SCORERS = 10;
+    private const TOP_SCORERS = 7;
 
-    private const TOP_CARDS = 20;
+    private const TOP_CARDS = 5;
 
     /** Recordatorio del próximo partido en Inicio: de hoy a 5 días. */
     private const REMINDER_DAYS = 5;
@@ -224,7 +224,9 @@ class FeedService implements FeedServiceInterface
             ->values()->all();
 
         $cards = $totals->filter(fn (array $row) => $row['yellow_cards'] + $row['red_cards'] > 0)
-            ->sort(fn (array $a, array $b) => [$b['red_cards'], $b['yellow_cards'], $a['name']] <=> [$a['red_cards'], $a['yellow_cards'], $b['name']])
+            // Total de tarjetas, luego rojas, luego nombre.
+            ->sort(fn (array $a, array $b) => [$b['yellow_cards'] + $b['red_cards'], $b['red_cards'], $a['name']]
+                <=> [$a['yellow_cards'] + $a['red_cards'], $a['red_cards'], $b['name']])
             ->take(self::TOP_CARDS)
             ->map(fn (array $row) => array_diff_key($row, ['goals' => 1]))
             ->values()->all();

@@ -104,12 +104,22 @@ class RosterService extends BaseService implements RosterServiceInterface
 
     public function findPlayerByCode(string $userCode): Player
     {
+        $code = mb_strtoupper(trim($userCode));
         $player = Player::query()
-            ->whereHas('user', fn ($user) => $user->withoutTrashed()->where('user_code', mb_strtoupper(trim($userCode))))
+            ->whereHas('user', fn ($user) => $user->withoutTrashed()->where('user_code', $code))
             ->with('user')
             ->first();
 
-        return $player ?? throw new CustomErrorException(Message::PLAYER_NOT_FOUND, Response::HTTP_NOT_FOUND);
+        if ($player !== null) {
+            return $player;
+        }
+
+        // La clave existe, pero es de un delegado o un árbitro: el mensaje no dice su nombre ni su rol.
+        if (User::query()->where('user_code', $code)->where('is_active', true)->exists()) {
+            throw new CustomErrorException(Message::PLAYER_CODE_WITHOUT_PROFILE, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        throw new CustomErrorException(Message::PLAYER_NOT_FOUND, Response::HTTP_NOT_FOUND);
     }
 
     public function registrationsOfManager(User $manager): Collection

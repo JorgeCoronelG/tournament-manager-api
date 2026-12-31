@@ -164,6 +164,7 @@ class AccountDeletionRepository implements AccountDeletionRepositoryInterface
             'password' => Str::random(64),
             'remember_token' => null,
             'photo_url' => null,
+            'photo_changed_at' => null,
             'is_active' => false,
         ])->saveOrFail();
 
