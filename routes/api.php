@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\RegistrationChangeController;
 use App\Http\Controllers\Api\RegistrationController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\RosterController;
+use App\Http\Controllers\Api\SanctionController;
 use App\Http\Controllers\Api\ScheduleConfigController;
 use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\SignupController;
@@ -199,6 +200,12 @@ Route::middleware(['auth:sanctum', 'permission:'.RoleEnum::SUPERADMIN->value.','
             Route::patch('/tournaments/{tournament}/matches/{match}/result', [MatchController::class, 'updateResult'])->whereNumber('match');
             Route::post('/tournaments/{tournament}/matches/{match}/walkover', [MatchController::class, 'walkover'])->whereNumber('match');
             Route::delete('/tournaments/{tournament}/matches/{match}/result', [MatchController::class, 'destroyResult'])->whereNumber('match');
+
+            Route::get('/tournaments/{tournament}/sanctions', [SanctionController::class, 'index']);
+            Route::get('/tournaments/{tournament}/matches/{match}/sanctionable-players', [SanctionController::class, 'players'])->whereNumber('match');
+            Route::post('/tournaments/{tournament}/matches/{match}/sanctions', [SanctionController::class, 'store'])->whereNumber('match');
+            Route::put('/tournaments/{tournament}/sanctions/{sanction}', [SanctionController::class, 'update'])->whereNumber('sanction');
+            Route::post('/tournaments/{tournament}/sanctions/{sanction}/lift', [SanctionController::class, 'lift'])->whereNumber('sanction');
 
             Route::get('/tournaments/{tournament}/close-regular-phase/preview', [PlayoffController::class, 'preview']);
             Route::post('/tournaments/{tournament}/close-regular-phase', [PlayoffController::class, 'close']);

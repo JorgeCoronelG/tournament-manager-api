@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Contracts\Services\MatchServiceInterface;
+use App\Contracts\Services\SanctionServiceInterface;
 use App\Core\BaseApiController;
 use App\Core\Classes\ListQuery;
 use App\Core\Enum\MatchPhase;
@@ -20,7 +21,10 @@ use Illuminate\Http\Response;
 
 class MatchController extends BaseApiController
 {
-    public function __construct(protected MatchServiceInterface $matchService) {}
+    public function __construct(
+        protected MatchServiceInterface $matchService,
+        protected SanctionServiceInterface $sanctions,
+    ) {}
 
     public function index(Request $request, League $league, Tournament $tournament): JsonResponse
     {
@@ -34,12 +38,22 @@ class MatchController extends BaseApiController
 
         $matches = $this->matchService->paginateByTournament($tournament, ListQuery::fromRequest($request), $filters);
 
-        return $this->showAll(MatchResource::collection($matches));
+        $flags = $this->sanctions->matchFlags($tournament);
+        $collection = MatchResource::collection($matches);
+
+        foreach ($collection as $match) {
+            if ($match instanceof MatchResource) {
+                $match->withSanctions($flags);
+            }
+        }
+
+        return $this->showAll($collection);
     }
 
     public function schedule(League $league, Tournament $tournament): JsonResponse
     {
         $schedule = $this->matchService->schedule($tournament);
+        $flags = $this->sanctions->matchFlags($tournament);
 
         return $this->successResponse([
             'generated' => $schedule['generated'],
@@ -49,7 +63,7 @@ class MatchController extends BaseApiController
                 'matchdays' => array_map(fn (array $matchday) => [
                     'matchday' => $matchday['matchday'],
                     'round_number' => $matchday['round_number'],
-                    'matches' => array_map(fn (GameMatch $match) => (new MatchResource($match))->resolve(), $matchday['matches']),
+                    'matches' => array_map(fn (GameMatch $match) => (new MatchResource($match))->withSanctions($flags)->resolve(), $matchday['matches']),
                     'resting' => $matchday['resting'],
                 ], $group['matchdays']),
             ], $schedule['groups']),
@@ -72,7 +86,7 @@ class MatchController extends BaseApiController
             $request->awayPenalties()
         );
 
-        return $this->resultResponse($result);
+        return $this->resultResponse($tournament, $result);
     }
 
     public function walkover(WalkoverRequest $request, League $league, Tournament $tournament, GameMatch $match): JsonResponse
@@ -85,12 +99,12 @@ class MatchController extends BaseApiController
             $request->user()?->id
         );
 
-        return $this->resultResponse($result);
+        return $this->resultResponse($tournament, $result);
     }
 
     public function destroyResult(League $league, Tournament $tournament, GameMatch $match): JsonResponse
     {
-        return $this->resultResponse($this->matchService->clearResult($tournament, $match));
+        return $this->resultResponse($tournament, $this->matchService->clearResult($tournament, $match));
     }
 
     public function destroy(League $league, Tournament $tournament): Response
@@ -105,7 +119,7 @@ class MatchController extends BaseApiController
      *
      * @param  array{match: GameMatch, tie: array<string, mixed>|null, advanced_to: array<string, mixed>|null}  $result
      */
-    private function resultResponse(array $result): JsonResponse
+    private function resultResponse(Tournament $tournament, array $result): JsonResponse
     {
         $match = $result['match']->load(['group', 'field', 'referee', 'home.team', 'away.team']);
 
@@ -114,7 +128,7 @@ class MatchController extends BaseApiController
         unset($advanced['warnings']);
 
         return $this->successResponse(
-            (new MatchResource($match))->resolve() + ['tie' => $result['tie'], 'advanced_to' => $advanced, 'warnings' => $warnings],
+            (new MatchResource($match))->withSanctions($this->sanctions->matchFlags($tournament))->resolve() + ['tie' => $result['tie'], 'advanced_to' => $advanced, 'warnings' => $warnings],
             Response::HTTP_OK
         );
     }

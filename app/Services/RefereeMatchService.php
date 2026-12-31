@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Contracts\Services\MatchLiveNoticeServiceInterface;
 use App\Contracts\Services\MatchServiceInterface;
 use App\Contracts\Services\RefereeMatchServiceInterface;
+use App\Contracts\Services\SanctionProgressServiceInterface;
+use App\Contracts\Services\SuspensionServiceInterface;
 use App\Core\Enum\LeagueRefereeStatus;
 use App\Core\Enum\MatchEventType;
 use App\Core\Enum\MatchLivePeriod;
@@ -43,6 +45,8 @@ class RefereeMatchService implements RefereeMatchServiceInterface
     public function __construct(
         protected MatchServiceInterface $matchService,
         protected MatchLiveNoticeServiceInterface $notices,
+        protected SanctionProgressServiceInterface $sanctions,
+        protected SuspensionServiceInterface $suspensions,
     ) {}
 
     public function matchesOf(User $referee, CarbonImmutable $from, CarbonImmutable $to): Collection
@@ -89,7 +93,7 @@ class RefereeMatchService implements RefereeMatchServiceInterface
 
         $playerIds = $rows->pluck('player_id')->map(fn (mixed $id) => (int) (is_numeric($id) ? $id : 0))->unique()->values()->all();
         $banned = array_flip($this->bannedPlayerIds((int) $tournament->league_id, $playerIds));
-        $suspended = array_flip($this->suspendedPlayerIds($tournament->id, $playerIds));
+        $suspended = $this->suspensions->suspended($tournament->id, $playerIds, $match->match_datetime ?? $match->scheduled_date, $match->id);
 
         $teams = [];
 
@@ -165,6 +169,9 @@ class RefereeMatchService implements RefereeMatchServiceInterface
 
         $result = $this->storeResult($tournament, $match, $payload['result']);
 
+        // El encargado pudo capturar el marcador antes de que llegaran las tarjetas, o el árbitro corrigió una después.
+        $this->sanctions->syncCards($match);
+
         if (! $wasPlayed) {
             // Un aviso que falla no debe hacer que el celular reintente un envío que ya se guardó.
             rescue(fn () => $this->notify($match, $started, $payload['result'], $result['status'] === 'saved'));
@@ -232,7 +239,7 @@ class RefereeMatchService implements RefereeMatchServiceInterface
      * @param  list<int>  $registrationIds
      * @return array{0: ScanResult, 1: int|null} El resultado y la inscripción del jugador en el partido
      */
-    private function scanResult(?Player $player, Tournament $tournament, array $registrationIds): array
+    private function scanResult(?Player $player, GameMatch $match, Tournament $tournament, array $registrationIds): array
     {
         if ($player === null) {
             return [ScanResult::UNKNOWN_QR, null];
@@ -255,7 +262,7 @@ class RefereeMatchService implements RefereeMatchServiceInterface
         $active = $rows->first(fn (Roster $row) => $row->status === RosterStatus::ACTIVE);
 
         if ($active instanceof Roster) {
-            $suspended = $this->suspendedPlayerIds($tournament->id, [$player->id]) !== [];
+            $suspended = $this->suspensions->suspended($tournament->id, [$player->id], $match->match_datetime ?? $match->scheduled_date, $match->id) !== [];
 
             return [$suspended ? ScanResult::SUSPENDED : ScanResult::VALID, (int) $active->registration_id];
         }
@@ -289,7 +296,7 @@ class RefereeMatchService implements RefereeMatchServiceInterface
             ? Player::query()->find($data['player_id'])
             : Player::query()->where('qr_code', (string) $data['scanned_code'])->first();
 
-        [$result, $registrationId] = $this->scanResult($player, $tournament, $registrationIds);
+        [$result, $registrationId] = $this->scanResult($player, $match, $tournament, $registrationIds);
 
         $scan = new Scan;
         $scan->forceFill([
@@ -423,26 +430,6 @@ class RefereeMatchService implements RefereeMatchServiceInterface
         return PlayerLeagueBan::query()
             ->where('league_id', $leagueId)
             ->whereNull('lifted_at')
-            ->whereIn('player_id', $playerIds)
-            ->pluck('player_id')
-            ->map(fn (mixed $id) => (int) (is_numeric($id) ? $id : 0))
-            ->unique()
-            ->values()
-            ->all();
-    }
-
-    /**
-     * Sanción vigente en el torneo (sin cumplir y sin borrar).
-     *
-     * @param  array<int, int>  $playerIds
-     * @return array<int, int>
-     */
-    private function suspendedPlayerIds(int $tournamentId, array $playerIds): array
-    {
-        return DB::table('sanctions')
-            ->where('tournament_id', $tournamentId)
-            ->where('is_completed', false)
-            ->whereNull('deleted_at')
             ->whereIn('player_id', $playerIds)
             ->pluck('player_id')
             ->map(fn (mixed $id) => (int) (is_numeric($id) ? $id : 0))

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\Services\MatchReminderServiceInterface;
+use App\Contracts\Services\SuspensionServiceInterface;
 use App\Core\Enum\LeagueRefereeStatus;
 use App\Core\Enum\LeagueStatus;
 use App\Core\Enum\MatchStatus;
@@ -36,7 +37,10 @@ class MatchReminderService implements MatchReminderServiceInterface
 
     private const REFEREE = 'referee';
 
-    public function __construct(protected ExpoPushChannel $push) {}
+    public function __construct(
+        protected ExpoPushChannel $push,
+        protected SuspensionServiceInterface $suspensions,
+    ) {}
 
     public function send(): int
     {
@@ -117,7 +121,7 @@ class MatchReminderService implements MatchReminderServiceInterface
                 }
 
                 $item = ['match' => $match, 'team' => $this->teamName($side), 'team_id' => (int) $side->team_id];
-                $playerIds = $players[$side->id] ?? [];
+                $playerIds = $this->withoutSuspended($match, $players[$side->id] ?? []);
 
                 foreach ($playerIds as $userId) {
                     $recipients[self::PLAYER][$userId][] = $item;
@@ -139,10 +143,22 @@ class MatchReminderService implements MatchReminderServiceInterface
     }
 
     /**
-     * Usuarios que pueden jugar en cada inscripción: activos en la plantilla, sin suspensión en el torneo ni veto.
+     * @param  array<int, int>  $users  Usuarios por id de jugador
+     * @return list<int>
+     */
+    private function withoutSuspended(GameMatch $match, array $users): array
+    {
+        $suspended = $this->suspensions->suspended((int) $match->tournament_id, array_keys($users), $match->match_datetime, $match->id);
+
+        return array_values(array_diff_key($users, $suspended));
+    }
+
+    /**
+     * Usuarios de cada inscripción por id de jugador: activos en la plantilla y sin veto. La suspensión se revisa por
+     * partido, porque depende de su fecha.
      *
      * @param  array<array-key, mixed>  $registrationIds
-     * @return array<int, list<int>>
+     * @return array<int, array<int, int>>
      */
     private function playersByRegistration(array $registrationIds): array
     {
@@ -151,23 +167,18 @@ class MatchReminderService implements MatchReminderServiceInterface
             ->join('tournaments as t', 't.id', '=', 'r.tournament_id')
             ->whereIn('r.registration_id', $registrationIds)
             ->where('r.status', RosterStatus::ACTIVE->value)
-            ->whereNotExists(fn ($sanction) => $sanction->from('sanctions as s')
-                ->whereColumn('s.player_id', 'r.player_id')
-                ->whereColumn('s.tournament_id', 'r.tournament_id')
-                ->where('s.is_completed', false)
-                ->whereNull('s.deleted_at'))
             ->whereNotExists(fn ($ban) => $ban->from('player_league_bans as b')
                 ->whereColumn('b.player_id', 'r.player_id')
                 ->whereColumn('b.league_id', 't.league_id')
                 ->whereNull('b.lifted_at'))
             ->distinct()
-            ->get(['r.registration_id', 'p.user_id']);
+            ->get(['r.registration_id', 'r.player_id', 'p.user_id']);
 
         $players = [];
 
         foreach ($rows as $row) {
             /** @var stdClass $row */
-            $players[self::int($row->registration_id)][] = self::int($row->user_id);
+            $players[self::int($row->registration_id)][self::int($row->player_id)] = self::int($row->user_id);
         }
 
         return $players;

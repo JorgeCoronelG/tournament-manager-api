@@ -48,6 +48,7 @@ class SaveTournamentRequest extends FormRequest
                 'between:'.Tournament::MIN_MATCH_DURATION_MINUTES.','.Tournament::MAX_MATCH_DURATION_MINUTES,
             ],
             'walkover_goals' => ['sometimes', 'integer', 'between:'.Tournament::MIN_WALKOVER_GOALS.','.Tournament::MAX_WALKOVER_GOALS],
+            'yellow_card_limit' => ['sometimes', 'nullable', 'integer', 'between:'.Tournament::MIN_YELLOW_CARD_LIMIT.','.Tournament::MAX_YELLOW_CARD_LIMIT],
             'tiebreakers' => ['sometimes', 'array', 'min:1'],
             'tiebreakers.*' => ['string', 'distinct', Rule::in(Tiebreaker::values())],
         ];
@@ -70,6 +71,7 @@ class SaveTournamentRequest extends FormRequest
             'rounds' => 'vueltas',
             'match_duration_minutes' => 'duración del partido',
             'walkover_goals' => 'goles de la victoria por default',
+            'yellow_card_limit' => 'amarillas para suspender',
             'tiebreakers' => 'criterios de desempate',
             'tiebreakers.*' => 'criterio de desempate',
         ];

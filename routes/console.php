@@ -41,3 +41,10 @@ Schedule::command('matches:remind')
     ->timezone('America/Mexico_City')
     ->withoutOverlapping()
     ->onFailure(fn () => Log::error('matches:remind: la ejecución programada terminó con error.'));
+
+// Sanciones por meses que vencieron ayer. El árbitro no depende de esto: compara la fecha del partido.
+Schedule::command('sanctions:settle')
+    ->dailyAt('00:10')
+    ->timezone('America/Mexico_City')
+    ->withoutOverlapping()
+    ->onFailure(fn () => Log::error('sanctions:settle: la ejecución programada terminó con error.'));

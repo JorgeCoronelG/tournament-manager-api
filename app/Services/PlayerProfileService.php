@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\Services\PlayerProfileServiceInterface;
+use App\Contracts\Services\SuspensionServiceInterface;
 use App\Core\Enum\MatchStatus;
 use App\Core\Enum\Message;
 use App\Core\Enum\RosterStatus;
@@ -15,7 +16,6 @@ use App\Models\Registration;
 use App\Models\Roster;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -24,6 +24,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class PlayerProfileService implements PlayerProfileServiceInterface
 {
+    public function __construct(protected SuspensionServiceInterface $suspensions) {}
+
     public function profileOf(User $user): array
     {
         /** @var Player|null $player */
@@ -52,13 +54,6 @@ class PlayerProfileService implements PlayerProfileServiceInterface
             ->pluck('league_id')
             ->map(fn (mixed $id) => is_numeric($id) ? (int) $id : 0)
             ->all());
-        $suspendedTournaments = array_flip(DB::table('sanctions')
-            ->where('player_id', $player->id)
-            ->where('is_completed', false)
-            ->whereNull('deleted_at')
-            ->pluck('tournament_id')
-            ->map(fn (mixed $id) => is_numeric($id) ? (int) $id : 0)
-            ->all());
 
         $teams = [];
         $activeRegistrationIds = [];
@@ -69,6 +64,7 @@ class PlayerProfileService implements PlayerProfileServiceInterface
                 continue;
             }
 
+            $suspension = $this->suspensions->suspended($tournament->id, [$player->id])[$player->id] ?? null;
             $league = $tournament->league;
             $team = $registration->team;
             if ($roster->status === RosterStatus::ACTIVE) {
@@ -84,9 +80,10 @@ class PlayerProfileService implements PlayerProfileServiceInterface
                 'status' => $roster->status->value,
                 'eligibility' => match (true) {
                     isset($bannedLeagues[$tournament->league_id]) => 'banned',
-                    isset($suspendedTournaments[$tournament->id]) => 'suspended',
+                    $suspension !== null => 'suspended',
                     default => 'eligible',
                 },
+                'suspension' => $suspension,
             ];
         }
 

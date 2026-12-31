@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Contracts\Repositories\GroupRepositoryInterface;
 use App\Contracts\Repositories\MatchRepositoryInterface;
 use App\Contracts\Services\GroupServiceInterface;
+use App\Contracts\Services\MatchOutcomeServiceInterface;
 use App\Contracts\Services\MatchServiceInterface;
 use App\Contracts\Services\PlayoffServiceInterface;
 use App\Core\BaseService;
@@ -35,6 +36,7 @@ class MatchService extends BaseService implements MatchServiceInterface
         protected GroupRepositoryInterface $groupRepository,
         protected GroupServiceInterface $groupService,
         protected PlayoffServiceInterface $playoffService,
+        protected MatchOutcomeServiceInterface $outcomes,
     ) {
         parent::__construct($matchRepository);
     }
@@ -142,7 +144,7 @@ class MatchService extends BaseService implements MatchServiceInterface
         }
 
         $homeLoses = $match->home_registration_id === $loserRegistrationId;
-        $saved = $this->matchRepository->markWalkover($match, $homeLoses ? 0 : $goals, $homeLoses ? $goals : 0, $loserRegistrationId, $cause, $userId, $reason);
+        $saved = $this->outcomes->markWalkover($match, $homeLoses ? 0 : $goals, $homeLoses ? $goals : 0, $loserRegistrationId, $cause, $userId, $reason);
 
         return ['match' => $saved, 'tie' => null, 'advanced_to' => null];
     }
@@ -167,7 +169,7 @@ class MatchService extends BaseService implements MatchServiceInterface
             throw new CustomErrorException(Message::MATCH_REGULAR_NO_PENALTIES, Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        return ['match' => $this->matchRepository->setResult($match, $homeScore, $awayScore), 'tie' => null, 'advanced_to' => null];
+        return ['match' => $this->outcomes->setResult($match, $homeScore, $awayScore), 'tie' => null, 'advanced_to' => null];
     }
 
     public function clearResult(Tournament $tournament, GameMatch $match): array
@@ -182,7 +184,7 @@ class MatchService extends BaseService implements MatchServiceInterface
             return $this->playoffService->clearResult($match);
         }
 
-        return ['match' => $this->matchRepository->setResult($match, null, null), 'tie' => null, 'advanced_to' => null];
+        return ['match' => $this->outcomes->setResult($match, null, null), 'tie' => null, 'advanced_to' => null];
     }
 
     public function deleteAll(Tournament $tournament): void

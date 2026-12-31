@@ -180,10 +180,10 @@ class MatchReminderTest extends TestCase
         $banned = $this->playerWithPhone($this->home, 'vetado');
         $both = $this->playerWithPhone($this->away, 'ambos');
         Team::query()->whereKey($this->away->team_id)->update(['manager_user_id' => $both->user_id]);
-        $match = $this->match(1);
+        $this->match(1);
         DB::table('sanctions')->insert([
-            'player_id' => $suspended->id, 'tournament_id' => $this->tournament->id, 'match_id' => $match->id,
-            'suspension_matches' => 1, 'is_completed' => false, 'is_permanent' => false, 'created_at' => now(), 'updated_at' => now(),
+            'player_id' => $suspended->id, 'tournament_id' => $this->tournament->id,
+            'suspension_matches' => 1, 'status' => 'active', 'reason' => 'Roja directa', 'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('player_league_bans')->insert([
             'player_id' => $banned->id, 'league_id' => $this->tournament->league_id, 'reason' => 'Agresión',

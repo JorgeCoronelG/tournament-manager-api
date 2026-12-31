@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\Services\ManagerTeamSummaryServiceInterface;
+use App\Contracts\Services\SuspensionServiceInterface;
 use App\Core\Enum\MatchStatus;
 use App\Core\Enum\Message;
 use App\Core\Enum\RosterStatus;
@@ -25,6 +26,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class ManagerTeamSummaryService implements ManagerTeamSummaryServiceInterface
 {
+    public function __construct(protected SuspensionServiceInterface $suspensions) {}
+
     public function summaryFor(Registration $registration, User $manager): array
     {
         $team = Team::query()->withTrashed()->findOrFail($registration->team_id);
@@ -75,14 +78,7 @@ class ManagerTeamSummaryService implements ManagerTeamSummaryServiceInterface
             ])
             ->keyBy(fn (stdClass $row) => self::int($row->player_id));
 
-        $suspensions = DB::table('sanctions')
-            ->where('tournament_id', $tournament->id)
-            ->where('is_completed', false)
-            ->whereNull('deleted_at')
-            ->whereIn('player_id', $playerIds)
-            ->groupBy('player_id')
-            ->get(['player_id', DB::raw('SUM(suspension_matches) as matches_left'), DB::raw('MAX(is_permanent) as permanent')])
-            ->keyBy(fn (stdClass $row) => self::int($row->player_id));
+        $suspensions = $this->suspensions->suspended($tournament->id, $playerIds);
 
         $banned = array_flip(array_map(self::int(...), DB::table('player_league_bans')
             ->where('league_id', $tournament->league_id)
@@ -94,7 +90,7 @@ class ManagerTeamSummaryService implements ManagerTeamSummaryServiceInterface
         $rows = [];
         foreach ($playerIds as $playerId) {
             $total = $totals->get($playerId);
-            $suspension = $suspensions->get($playerId);
+            $suspension = $suspensions[$playerId] ?? null;
 
             $rows[] = [
                 'player_id' => $playerId,
@@ -106,10 +102,9 @@ class ManagerTeamSummaryService implements ManagerTeamSummaryServiceInterface
                     $suspension !== null => 'suspended',
                     default => 'eligible',
                 },
-                // null: sin suspensión o suspensión por tiempo indefinido.
-                'suspension_matches_left' => $suspension === null || self::int($suspension->permanent) === 1
-                    ? null
-                    : self::int($suspension->matches_left),
+                // Lo que falta, con las que esperan. null: sin suspensión, por meses o por todo el torneo.
+                'suspension_matches_left' => $suspension['matches_left'] ?? null,
+                'suspension' => $suspension,
             ];
         }
 

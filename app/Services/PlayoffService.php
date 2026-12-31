@@ -6,10 +6,13 @@ use App\Contracts\Repositories\GroupRepositoryInterface;
 use App\Contracts\Repositories\MatchRepositoryInterface;
 use App\Contracts\Repositories\PlayoffRepositoryInterface;
 use App\Contracts\Repositories\TournamentRepositoryInterface;
+use App\Contracts\Services\MatchOutcomeServiceInterface;
 use App\Contracts\Services\MatchScheduleServiceInterface;
 use App\Contracts\Services\PlayoffScheduleServiceInterface;
 use App\Contracts\Services\PlayoffServiceInterface;
+use App\Contracts\Services\SanctionServiceInterface;
 use App\Contracts\Services\StandingServiceInterface;
+use App\Core\Classes\MatchSanctionFlags;
 use App\Core\Enum\MatchStatus;
 use App\Core\Enum\Message;
 use App\Core\Enum\RegistrationStatus;
@@ -44,6 +47,8 @@ class PlayoffService implements PlayoffServiceInterface
         protected TournamentRepositoryInterface $tournamentRepository,
         protected PlayoffScheduleServiceInterface $playoffSchedule,
         protected MatchScheduleServiceInterface $matchSchedule,
+        protected MatchOutcomeServiceInterface $outcomes,
+        protected SanctionServiceInterface $sanctions,
     ) {}
 
     public function preview(Tournament $tournament): array
@@ -360,6 +365,7 @@ class PlayoffService implements PlayoffServiceInterface
 
         $playoffs = $this->groupRepository->listByTournament($tournament->id)->where('type', TournamentGroupType::PLAYOFF)->values();
         $ties = $this->playoffRepository->tiesOfGroups(array_values(array_map(fn (TournamentGroup $group) => $group->id, $playoffs->all())))->groupBy('group_id');
+        $flags = $this->sanctions->matchFlags($tournament);
         $result = [];
 
         foreach ($playoffs as $playoff) {
@@ -372,7 +378,7 @@ class PlayoffService implements PlayoffServiceInterface
                     'index' => $index + 1,
                     'name' => $round['name'],
                     'legs' => $round['legs'],
-                    'ties' => $groupTies->where('round_index', $index + 1)->map(fn (PlayoffTie $tie) => $this->describeTie($tie))->values()->all(),
+                    'ties' => $groupTies->where('round_index', $index + 1)->map(fn (PlayoffTie $tie) => $this->describeTie($tie, $flags))->values()->all(),
                 ];
             }
 
@@ -410,7 +416,7 @@ class PlayoffService implements PlayoffServiceInterface
         $this->assertPenalties($match, $first, $legs, $homeGoals, $awayGoals, $homePenalties, $awayPenalties);
 
         return DB::transaction(function () use ($match, $tie, $homeGoals, $awayGoals, $homePenalties, $awayPenalties) {
-            $saved = $this->matchRepository->setResult($match, $homeGoals, $awayGoals, $homePenalties, $awayPenalties);
+            $saved = $this->outcomes->setResult($match, $homeGoals, $awayGoals, $homePenalties, $awayPenalties);
 
             return $this->settle($tie->id, $saved);
         });
@@ -425,7 +431,9 @@ class PlayoffService implements PlayoffServiceInterface
 
     public function tieOf(GameMatch $match): array
     {
-        return $this->describeTie($this->playoffRepository->findTie((int) $match->tie_id));
+        $tie = $this->playoffRepository->findTie((int) $match->tie_id);
+
+        return $this->describeTie($tie, $this->flagsOf($tie));
     }
 
     public function clearResult(GameMatch $match): array
@@ -440,7 +448,7 @@ class PlayoffService implements PlayoffServiceInterface
         $this->assertCanModify($tie, $match);
 
         return DB::transaction(function () use ($match, $tie) {
-            $saved = $this->matchRepository->setResult($match, null, null);
+            $saved = $this->outcomes->setResult($match, null, null);
 
             return $this->settle($tie->id, $saved);
         });
@@ -462,7 +470,7 @@ class PlayoffService implements PlayoffServiceInterface
             }
 
             $homeLoses = $match->home_registration_id === $loser;
-            $this->matchRepository->markWalkover($match, $homeLoses ? 0 : $goals, $homeLoses ? $goals : 0, $loser, $cause, $userId, $reason);
+            $this->outcomes->markWalkover($match, $homeLoses ? 0 : $goals, $homeLoses ? $goals : 0, $loser, $cause, $userId, $reason);
         }
 
         return $this->settle($tie->id, $focus);
@@ -484,7 +492,7 @@ class PlayoffService implements PlayoffServiceInterface
 
         return DB::transaction(function () use ($tie, $match) {
             foreach ($tie->matches->filter(fn (GameMatch $m) => $m->is_walkover) as $walkover) {
-                $this->matchRepository->setResult($walkover, null, null);
+                $this->outcomes->setResult($walkover, null, null);
             }
 
             return $this->settle($tie->id, $match);
@@ -1124,7 +1132,7 @@ class PlayoffService implements PlayoffServiceInterface
 
         $tie = $this->playoffRepository->findTie($tieId);
 
-        return ['match' => $tie->matches->firstWhere('id', $saved->id) ?? $saved, 'tie' => $this->describeTie($tie), 'advanced_to' => $advanced];
+        return ['match' => $tie->matches->firstWhere('id', $saved->id) ?? $saved, 'tie' => $this->describeTie($tie, $this->flagsOf($tie)), 'advanced_to' => $advanced];
     }
 
     /**
@@ -1272,10 +1280,17 @@ class PlayoffService implements PlayoffServiceInterface
         return ['registration_id' => $registration->id, 'team_id' => $registration->team_id, 'team_name' => $team->name, 'logo_url' => $team->logoUrl(), 'withdrawn' => $registration->status === RegistrationStatus::WITHDRAWN];
     }
 
+    private function flagsOf(PlayoffTie $tie): MatchSanctionFlags
+    {
+        $tournament = $tie->group?->tournament;
+
+        return $tournament === null ? new MatchSanctionFlags : $this->sanctions->matchFlags($tournament);
+    }
+
     /**
      * @return array<string, mixed>
      */
-    private function describeTie(PlayoffTie $tie): array
+    private function describeTie(PlayoffTie $tie, MatchSanctionFlags $flags): array
     {
         $a = (int) $tie->registration_a_id;
         $b = (int) $tie->registration_b_id;
@@ -1307,6 +1322,8 @@ class PlayoffService implements PlayoffServiceInterface
                 'status' => $m->status->value,
                 'is_walkover' => $m->is_walkover,
                 'walkover_cause' => $m->walkover_cause?->value,
+                'can_sanction' => $flags->canSanction($m),
+                'sanctions_count' => $flags->count($m),
             ])->values()->all(),
             'aggregate' => $played->isEmpty() ? null : [
                 'a' => $played->sum(fn (GameMatch $m) => $this->goalsOf($m, $a)),
