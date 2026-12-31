@@ -78,12 +78,20 @@ class DevelopmentSeeder extends Seeder
 
     private const PLAYERS = 100;
 
+    /** Jugadores activos de cada equipo inscrito, de 12 a 15 según el equipo. */
+    private const MIN_SQUAD = 12;
+
+    private const MAX_SQUAD = 15;
+
     /**
-     * Plantilla de cada equipo inscrito: filas de roster por estado (jugadores distintos entre sí).
+     * Solicitudes y bajas de cada inscripción de las ligas base, además de su plantilla activa.
      *
      * @var array<string, int>
      */
-    private const ROSTER_PLAN = ['active' => 10, 'pending' => 2, 'rejected' => 2, 'cancelled' => 2, 'removed' => 1];
+    private const OTHER_ROWS_PLAN = ['pending' => 2, 'rejected' => 2, 'cancelled' => 2, 'removed' => 1];
+
+    /** Primer dorsal de esas filas, para no chocar con los de la plantilla activa. */
+    private const OTHER_ROWS_JERSEY = 60;
 
     /** Inscritos por torneo: los primeros de TEAM_NAMES; el resto queda libre para probar la inscripción. */
     private const TEAMS_PER_TOURNAMENT = 10;
@@ -148,12 +156,13 @@ class DevelopmentSeeder extends Seeder
         $this->seedPlayers();
         $this->seedRosters($leagues);
         $this->seedPlayerScenarios($leagues);
-        $this->seedTeamRosters($leagues);
         $this->seedSchedulingScenarios($leagues);
         $this->seedRoleTestUsers($leagues);
         $this->seedDemoLeagues();
         $this->seedInactiveLeague();
         $this->seedMobileRosterTestData($leagues);
+        $this->seedSquads();
+        $this->seedOtherRosterRows($leagues);
         $this->seedRefereeTestMatches($leagues);
         $this->seedLeaguePlans();
         $this->seedBillingScenarios();
@@ -860,7 +869,7 @@ class DevelopmentSeeder extends Seeder
             return;
         }
 
-        $player = Player::factory()->create(['user_id' => $referee->id]);
+        $player = Player::factory()->gender(PlayerGender::MALE)->create(['user_id' => $referee->id]);
         $row = new Roster;
         $row->forceFill([
             'registration_id' => $registration->id,
@@ -907,7 +916,7 @@ class DevelopmentSeeder extends Seeder
     /**
      * Datos para probar en la app las solicitudes de plantilla, con la contraseña «password»: el delegado
      * delegado.prueba@example.com dirige «Halcones Prueba», inscrito en «Torneo Prueba App» (en planeación, mixto,
-     * sin límite de edad, máximo 15). Dos jugadores libres para invitar por clave: PRUEBA01 (varonil) y
+     * sin límite de edad, 12 jugadores de un máximo de 15). Dos jugadores libres para invitar por clave: PRUEBA01 (varonil) y
      * PRUEBA02 (femenil). No hace nada si ya existen.
      *
      * @param  list<League>  $leagues
@@ -974,7 +983,7 @@ class DevelopmentSeeder extends Seeder
             return;
         }
 
-        $player = Player::factory()->create(['user_id' => $user->id]);
+        $player = Player::factory()->gender(PlayerGender::MALE)->create(['user_id' => $user->id]);
         $row = new Roster;
         $row->forceFill([
             'registration_id' => $registration->id,
@@ -1091,74 +1100,155 @@ class DevelopmentSeeder extends Seeder
     }
 
     /**
-     * Plantilla de {@see self::ROSTER_PLAN} (10 activos, 2 pendientes, 2 rechazados, 2 cancelados y 1 removido) en cada
-     * inscripción activa que todavía no tiene filas de roster (las plantillas de prueba de arriba se respetan), para
-     * simular jugadores ya ligados a un equipo y un torneo. Los jugadores salen de los ya sembrados, así que juegan en varios torneos (y en varias ligas); en un mismo
-     * torneo nunca se repiten, cumplen rama y edad y no tienen veto vigente en la liga. Si no alcanzan, crea jugadores
-     * nuevos. No repite filas al volver a correr.
-     *
-     * @param  list<League>  $leagues
+     * Plantilla activa de cada equipo inscrito en cualquier torneo: de 12 a 15 jugadores que solo juegan en ese equipo.
+     * Si el equipo está en varios torneos lleva a los mismos jugadores, con el mismo dorsal. Los que ya estaban activos
+     * solo en ese equipo (usuarios de prueba, casos de arriba) cuentan como parte de la plantilla. Una inscripción que ya
+     * tiene 12 o más activos no se toca, así que es seguro correrlo varias veces.
      */
-    private function seedTeamRosters(array $leagues): void
+    private function seedSquads(): void
     {
         $eligibility = new PlayerEligibility;
-        $cursor = 0;
+        $positions = [];
 
-        foreach ($leagues as $league) {
-            $admin = $league->admin;
+        $teams = Team::query()
+            ->whereHas('registrations', fn ($registration) => $registration->where('status', RegistrationStatus::ACTIVE))
+            ->with(['league', 'registrations' => fn ($registration) => $registration->where('status', RegistrationStatus::ACTIVE)->with(['team', 'tournament'])->orderBy('id')])
+            ->orderBy('id')
+            ->get();
 
-            if ($admin === null) {
+        foreach ($teams as $team) {
+            $position = $positions[$team->league_id] = ($positions[$team->league_id] ?? -1) + 1;
+            $size = self::MIN_SQUAD + $position % (self::MAX_SQUAD - self::MIN_SQUAD + 1);
+            $active = Roster::query()->where('status', RosterStatus::ACTIVE)->whereIn('registration_id', $team->registrations->pluck('id'))->get();
+            $incomplete = $team->registrations->filter(fn (Registration $registration) => $active->where('registration_id', $registration->id)->count() < self::MIN_SQUAD);
+
+            if ($incomplete->isEmpty()) {
                 continue;
             }
 
+            $tournaments = $team->registrations->pluck('tournament');
+            $squad = Player::query()
+                ->whereIn('id', $active->pluck('player_id'))
+                ->whereDoesntHave('rosters', fn ($roster) => $roster->where('status', RosterStatus::ACTIVE)->where('team_id', '!=', $team->id))
+                ->orderBy('id')
+                ->get()
+                ->filter(fn (Player $player) => $tournaments->every(fn (Tournament $tournament) => $eligibility->isEligible($player, $tournament)))
+                ->take($size)
+                ->values();
+            $squad = $squad->concat($this->createSquadPlayers($size - $squad->count(), $tournaments));
+            $jerseys = $active->pluck('jersey_number', 'player_id')->all();
+            $rows = [];
+
+            foreach ($incomplete as $registration) {
+                $open = Roster::query()->where('registration_id', $registration->id)->whereIn('status', [RosterStatus::ACTIVE, RosterStatus::PENDING])->get();
+                $used = $open->pluck('jersey_number')->all();
+                $playing = $open->where('status', RosterStatus::ACTIVE)->pluck('player_id')->all();
+                $missing = $size - count($playing);
+
+                foreach ($squad->whereNotIn('id', $playing)->take($missing) as $player) {
+                    $jersey = $jerseys[$player->id] ?? 1;
+
+                    while (in_array($jersey, $used, true) || (! isset($jerseys[$player->id]) && in_array($jersey, $jerseys, true))) {
+                        $jersey++;
+                    }
+
+                    $jerseys[$player->id] ??= $jersey;
+                    $used[] = $jersey;
+                    $rows[] = $this->rosterRow($registration, $player, $jersey, RosterStatus::ACTIVE->value, (int) $team->league->admin_user_id);
+                }
+            }
+
+            Roster::query()->insert($rows);
+        }
+    }
+
+    /**
+     * Jugadores nuevos (usuario con rol jugador y perfil) para una plantilla. Si el equipo juega en un torneo varonil o
+     * femenil todos son de esa rama; si no, se alternan. Inserta en bloque porque son miles en total.
+     *
+     * @param  Collection<int, Tournament>  $tournaments
+     * @return Collection<int, Player>
+     */
+    private function createSquadPlayers(int $count, Collection $tournaments): Collection
+    {
+        if ($count <= 0) {
+            return collect();
+        }
+
+        $genders = array_values(array_filter(
+            PlayerGender::cases(),
+            fn (PlayerGender $gender) => $tournaments->every(fn (Tournament $tournament) => $tournament->gender->accepts($gender))
+        ));
+
+        if ($genders === []) {
+            throw new RuntimeException('Un equipo de prueba está inscrito en torneos de ramas distintas.');
+        }
+
+        $timestamps = ['created_at' => now(), 'updated_at' => now()];
+        $next = (int) User::query()->withTrashed()->max('id');
+        $codes = array_map(fn (int $number) => 'JUGE'.($next + $number), range(1, $count));
+
+        User::query()->insert(array_map(
+            fn (string $code) => User::factory()->make(['user_code' => $code, 'phone' => $this->phone()])->getAttributes() + $timestamps,
+            $codes
+        ));
+        $userIds = User::query()->whereIn('user_code', $codes)->orderBy('id')->pluck('id');
+        DB::table('role_user')->insert($userIds->map(fn (int $id) => ['user_id' => $id, 'role_id' => RoleEnum::PLAYER->value])->all());
+        Player::query()->insert($userIds->map(
+            fn (int $id, int $index) => Player::factory()->gender($genders[$index % count($genders)])->make(['user_id' => $id])->getAttributes() + $timestamps
+        )->all());
+
+        return Player::query()->whereIn('user_id', $userIds)->orderBy('id')->get();
+    }
+
+    /**
+     * Solicitudes pendientes, rechazadas y canceladas y una baja ({@see self::OTHER_ROWS_PLAN}) en cada inscripción de las
+     * ligas base que solo tiene plantilla activa, para probar los demás estados. Son de jugadores que no están en ningún
+     * equipo, cumplen rama y edad y no tienen veto vigente. Las pendientes no pasan del máximo de la plantilla.
+     *
+     * @param  list<League>  $leagues
+     */
+    private function seedOtherRosterRows(array $leagues): void
+    {
+        $eligibility = new PlayerEligibility;
+        $free = Player::query()
+            ->whereHas('user', fn ($user) => $user->where('email', 'not like', '%prueba%'))
+            ->whereDoesntHave('rosters', fn ($roster) => $roster->where('status', RosterStatus::ACTIVE))
+            ->orderBy('id')
+            ->get();
+
+        foreach ($leagues as $league) {
             $banned = PlayerLeagueBan::query()->where('league_id', $league->id)->whereNull('lifted_at')->pluck('player_id')->all();
 
-            foreach ($league->tournaments()->orderBy('id')->get() as $tournament) {
+            foreach ($league->tournaments()->where('name', '!=', 'Torneo Prueba App')->orderBy('id')->get() as $tournament) {
                 $registrations = $tournament->registrations()
                     ->where('status', RegistrationStatus::ACTIVE)
-                    ->whereDoesntHave('rosters')
+                    ->whereDoesntHave('rosters', fn ($roster) => $roster->where('status', '!=', RosterStatus::ACTIVE))
                     ->with('team')
+                    ->withCount(['rosters as active_count' => fn ($roster) => $roster->where('status', RosterStatus::ACTIVE)])
                     ->orderBy('id')
                     ->get();
-
-                if ($registrations->isEmpty()) {
-                    continue;
-                }
-
-                $taken = Roster::query()->where('tournament_id', $tournament->id)->where('status', RosterStatus::ACTIVE)->pluck('player_id')->all();
-                $perTeam = array_sum(self::ROSTER_PLAN);
-                $needed = $registrations->count() * $perTeam;
-                $pool = $this->eligiblePlayers($tournament, $eligibility, $banned, $taken);
-
-                for ($attempt = 0; $pool->count() < $needed && $attempt < 5; $attempt++) {
-                    $this->addPlayers(($needed - $pool->count()) * 2);
-                    $pool = $this->eligiblePlayers($tournament, $eligibility, $banned, $taken);
-                }
-
-                if ($pool->count() < $needed) {
-                    continue;
-                }
-
-                // Se empieza en un punto distinto de la lista en cada torneo para que los jugadores se repartan entre ellos.
-                $offset = $cursor % $pool->count();
-                $rotated = $pool->slice($offset)->concat($pool->take($offset))->values();
-                $cursor += $needed;
+                $taken = Roster::query()->where('tournament_id', $tournament->id)->pluck('player_id')->all();
+                $players = $free->whereNotIn('id', [...$banned, ...$taken])
+                    ->filter(fn (Player $player) => $eligibility->isEligible($player, $tournament))
+                    ->values();
                 $rows = [];
 
-                foreach ($registrations as $index => $registration) {
-                    $players = $rotated->slice($index * $perTeam, $perTeam)->values();
-                    $number = 0;
+                foreach ($registrations as $registration) {
+                    $jersey = self::OTHER_ROWS_JERSEY;
 
-                    foreach (self::ROSTER_PLAN as $status => $count) {
-                        for ($i = 0; $i < $count; $i++) {
-                            $rows[] = $this->rosterRow($registration, $players[$number], ++$number, $status, $admin->id);
+                    foreach (self::OTHER_ROWS_PLAN as $status => $count) {
+                        if ($status === RosterStatus::PENDING->value && $tournament->max_roster_size !== null) {
+                            $count = max(min($count, $tournament->max_roster_size - (int) $registration->getAttribute('active_count')), 0);
+                        }
+
+                        for ($i = 0; $i < $count && $players->isNotEmpty(); $i++) {
+                            $rows[] = $this->rosterRow($registration, $players->shift(), $jersey++, $status, (int) $league->admin_user_id);
                         }
                     }
                 }
 
-                foreach (array_chunk($rows, 500) as $chunk) {
-                    Roster::query()->insert($chunk);
-                }
+                Roster::query()->insert($rows);
             }
         }
     }
@@ -1195,32 +1285,6 @@ class DevelopmentSeeder extends Seeder
             'created_at' => now(),
             'updated_at' => now(),
         ];
-    }
-
-    /**
-     * Jugadores que cumplen rama y edad del torneo, sin veto vigente en la liga y que no están activos en el torneo.
-     *
-     * @param  list<int>  $banned
-     * @param  list<int>  $taken
-     * @return Collection<int, Player>
-     */
-    private function eligiblePlayers(Tournament $tournament, PlayerEligibility $eligibility, array $banned, array $taken): Collection
-    {
-        return Player::query()->orderBy('id')->get()
-            ->reject(fn (Player $player) => in_array($player->id, $banned, true) || in_array($player->id, $taken, true))
-            ->filter(fn (Player $player) => $eligibility->isEligible($player, $tournament))
-            ->values();
-    }
-
-    /**
-     * Crea $count jugadores nuevos (usuario con rol jugador y perfil), con ramas alternadas.
-     */
-    private function addPlayers(int $count): void
-    {
-        $existing = User::query()->whereHas('roles', fn ($q) => $q->where('roles.id', RoleEnum::PLAYER->value))->count();
-
-        $this->seedUsersWithRole(RoleEnum::PLAYER, $existing + $count, 'JUG');
-        $this->seedPlayers();
     }
 
     private function seedUsersWithRole(RoleEnum $role, int $total, string $codePrefix): void
@@ -1261,10 +1325,9 @@ class DevelopmentSeeder extends Seeder
     }
 
     /**
-     * Plantillas de la primera liga para probar el panel. Torneo Apertura (máximo de 12 jugadores): el primer equipo
-     * queda en 11 de 12 con filas en todos los estados y el segundo tiene un roster corto. Torneo Clausura: un equipo
-     * con todos los estados. Torneo Relámpago, en curso: dos equipos con plantilla activa. Los jugadores no se
-     * repiten dentro de un torneo. No hace nada si ya hay rosters.
+     * Solicitudes y bajas de la primera liga para probar el panel: el primer equipo del Torneo Apertura (máximo de 15
+     * jugadores, queda en 14 de 15) y el del Torneo Clausura tienen filas en todos los estados. También crea el Torneo
+     * Relámpago. La plantilla activa la pone {@see self::seedSquads()}. No hace nada si ya hay rosters.
      *
      * @param  list<League>  $leagues
      */
@@ -1287,7 +1350,7 @@ class DevelopmentSeeder extends Seeder
         $rows = function (Registration $registration, array $plan) use ($players, $admin, &$cursor): void {
             $team = $registration->team;
             $requestedBy = $team->manager_user_id ?? $admin->id;
-            $jersey = 0;
+            $jersey = self::OTHER_ROWS_JERSEY;
 
             foreach ($plan as $entry) {
                 [$status, $count] = $entry;
@@ -1299,7 +1362,7 @@ class DevelopmentSeeder extends Seeder
                         'team_id' => $registration->team_id,
                         'tournament_id' => $registration->tournament_id,
                         'player_id' => $players[$cursor++ % $players->count()]->id,
-                        'jersey_number' => ++$jersey,
+                        'jersey_number' => $jersey++,
                         'status' => $status,
                         'requested_by_user_id' => $requestedBy,
                         'requested_at' => now()->subDays(10),
@@ -1331,12 +1394,11 @@ class DevelopmentSeeder extends Seeder
         $apertura = $league->tournaments()->where('name', 'Torneo Apertura')->first();
 
         if ($apertura !== null) {
-            $apertura->forceFill(['max_roster_size' => 12])->save();
-            $registrations = $apertura->registrations()->with('team')->orderBy('id')->get();
+            $apertura->forceFill(['max_roster_size' => self::MAX_SQUAD])->save();
+            $aperturaRegistration = $apertura->registrations()->with('team')->orderBy('id')->first();
 
-            if ($registrations->count() >= 2) {
-                $rows($registrations[0], [[RosterStatus::ACTIVE, 8], [RosterStatus::PENDING, 3], ...$all]);
-                $rows($registrations[1], [[RosterStatus::ACTIVE, 3], [RosterStatus::PENDING, 1]]);
+            if ($aperturaRegistration !== null) {
+                $rows($aperturaRegistration, [[RosterStatus::PENDING, 2], ...$all]);
             }
         }
 
@@ -1344,18 +1406,16 @@ class DevelopmentSeeder extends Seeder
         $clausuraRegistration = $clausura?->registrations()->with('team')->orderBy('id')->first();
 
         if ($clausuraRegistration !== null) {
-            $rows($clausuraRegistration, [[RosterStatus::ACTIVE, 6], [RosterStatus::PENDING, 2], ...$all]);
+            $rows($clausuraRegistration, [[RosterStatus::PENDING, 2], ...$all]);
         }
 
-        $this->seedTournamentInProgress($league, $rows);
+        $this->seedTournamentInProgress($league);
     }
 
     /**
-     * Torneo en curso con dos equipos y plantilla activa.
-     *
-     * @param  callable(Registration, list<array<int, mixed>>): void  $rows
+     * Torneo en curso con dos equipos.
      */
-    private function seedTournamentInProgress(League $league, callable $rows): void
+    private function seedTournamentInProgress(League $league): void
     {
         $tournament = Tournament::factory()->create([
             'league_id' => $league->id,
@@ -1367,16 +1427,15 @@ class DevelopmentSeeder extends Seeder
         $teams = $league->teams()->orderBy('id')->skip(10)->take(2)->get();
 
         foreach ($teams as $team) {
-            $registration = Registration::factory()->create(['tournament_id' => $tournament->id, 'team_id' => $team->id]);
-            $rows($registration->load('team'), [[RosterStatus::ACTIVE, 7]]);
+            Registration::factory()->create(['tournament_id' => $tournament->id, 'team_id' => $team->id]);
         }
     }
 
     /**
      * Casos para probar el listado de jugadores, la rama y el veto, con los últimos jugadores sembrados (los
      * rosters de arriba usan los primeros): uno vetado y uno con veto levantado en la primera liga; un varón con
-     * roster activo en un torneo varonil (bloquea cambiar la rama) y otro con roster solo en un torneo mixto; uno con
-     * rosters en dos ligas; edades distintas, algunos sin foto; y varones con solicitud pending (dos en la Copa Varonil y uno
+     * roster activo en un torneo varonil (bloquea cambiar la rama) y otro con roster solo en torneos mixtos; uno con
+     * rosters en dos ligas (activo en una y dado de baja en la otra: nadie juega en dos equipos); edades distintas, algunos sin foto; y varones con solicitud pending (dos en la Copa Varonil y uno
      * en un torneo mixto) para probar que al corregir la rama a femenil las pending del torneo varonil pasan a
      * cancelled y la del mixto se conserva. No hace nada si ya hay vetos.
      *
@@ -1444,9 +1503,9 @@ class DevelopmentSeeder extends Seeder
             [$registrations($varonil)->get(1), $pendingTigres, 50, RosterStatus::PENDING],
             [$varonilRegistration, $pendingHalcones, 51, RosterStatus::PENDING],
             [$mixedRegistrations->get(0), $pendingMixed, 52, RosterStatus::PENDING],
-            [$mixedRegistrations->get(1), $mixedOnly, 41],
+            [$mixedRegistrations->get(2), $mixedOnly, 41],
             [$mixedRegistrations->get(1), $twoLeagues, 42],
-            [$otherRegistration, $twoLeagues, 43],
+            [$otherRegistration, $twoLeagues, 43, RosterStatus::REMOVED],
         ];
 
         foreach ($rows as $entry) {
@@ -1468,7 +1527,17 @@ class DevelopmentSeeder extends Seeder
                 'requested_by_user_id' => $registration->team->manager_user_id ?? $admin->id,
                 'requested_at' => now()->subDays(5),
                 'responded_at' => $status === RosterStatus::PENDING ? null : now()->subDays(4),
-            ])->save();
+            ]);
+
+            if ($status === RosterStatus::REMOVED) {
+                $row->forceFill([
+                    'removed_by_user_id' => $other->admin_user_id,
+                    'removed_at' => now()->subDays(2),
+                    'removal_reason' => 'Se cambió a un equipo de otra liga',
+                ]);
+            }
+
+            $row->save();
         }
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Matches;
 
+use App\Core\Classes\MatchSanctionFlags;
 use App\Core\Enum\RegistrationStatus;
 use App\Models\GameMatch;
 use App\Models\Registration;
@@ -9,12 +10,21 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Partido con su grupo y los dos equipos.
+ * Partido con su grupo y los dos equipos. Las sanciones se calculan una vez por torneo y se pasan con withSanctions().
  *
  * @property GameMatch $resource
  */
 class MatchResource extends JsonResource
 {
+    private ?MatchSanctionFlags $sanctions = null;
+
+    public function withSanctions(MatchSanctionFlags $sanctions): static
+    {
+        $this->sanctions = $sanctions;
+
+        return $this;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -52,6 +62,8 @@ class MatchResource extends JsonResource
             'walkover_cause' => $match->walkover_cause?->value,
             'walkover_loser_registration_id' => $match->walkover_loser_registration_id,
             'walkover_reason' => $match->walkover_reason,
+            'can_sanction' => $this->sanctions?->canSanction($match) ?? false,
+            'sanctions_count' => $this->sanctions?->count($match) ?? 0,
         ];
     }
 

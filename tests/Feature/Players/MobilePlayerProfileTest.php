@@ -128,7 +128,7 @@ class MobilePlayerProfileTest extends TestCase
 
         DB::table('sanctions')->insert([
             'player_id' => $player->id, 'tournament_id' => $tournament->id, 'suspension_matches' => 1,
-            'is_completed' => false, 'is_permanent' => false, 'created_at' => now(), 'updated_at' => now(),
+            'status' => 'active', 'reason' => 'Roja directa', 'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('player_league_bans')->insert([
             'player_id' => $player->id, 'league_id' => $other->league_id, 'reason' => 'Agresión',

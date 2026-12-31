@@ -9,6 +9,7 @@ use App\Contracts\Repositories\RosterRepositoryInterface;
 use App\Contracts\Repositories\TournamentRepositoryInterface;
 use App\Contracts\Services\BillingPeriodSyncServiceInterface;
 use App\Contracts\Services\GroupServiceInterface;
+use App\Contracts\Services\SanctionProgressServiceInterface;
 use App\Contracts\Services\TournamentBillingAccessServiceInterface;
 use App\Contracts\Services\TournamentServiceInterface;
 use App\Core\BaseService;
@@ -26,6 +27,7 @@ use App\Models\Tournament;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Spatie\LaravelData\Optional;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -43,7 +45,8 @@ class TournamentService extends BaseService implements TournamentServiceInterfac
         protected PlayoffRepositoryInterface $playoffRepository,
         protected LeaguePlanRepositoryInterface $leaguePlanRepository,
         protected BillingPeriodSyncServiceInterface $billingPeriodSync,
-        protected TournamentBillingAccessServiceInterface $billingAccess
+        protected TournamentBillingAccessServiceInterface $billingAccess,
+        protected SanctionProgressServiceInterface $sanctions,
     ) {
         parent::__construct($tournamentRepository);
     }
@@ -172,6 +175,7 @@ class TournamentService extends BaseService implements TournamentServiceInterfac
 
                 if ($status === TournamentStatus::FINISHED) {
                     $this->billingPeriodSync->syncTournament($tournament);
+                    $this->sanctions->closeTournament($tournament);
                 }
 
                 return $tournament;
@@ -303,7 +307,8 @@ class TournamentService extends BaseService implements TournamentServiceInterfac
     }
 
     /**
-     * Atributos del body sin los de configuración, que solo se envían si vienen en la petición.
+     * Atributos del body sin los de configuración, que solo se envían si vienen en la petición. El límite de amarillas
+     * va aquí: toArray() lo omite si no vino, y null es un valor válido («sin límite»).
      *
      * @return array<string, mixed>
      */
@@ -328,14 +333,15 @@ class TournamentService extends BaseService implements TournamentServiceInterfac
     }
 
     /**
-     * Vueltas, duración y desempates solo se editan en planeación; en curso un valor distinto al guardado se rechaza
+     * Vueltas, duración, desempates y límite de amarillas solo se editan en planeación; en curso un valor distinto al guardado se rechaza
      * y uno igual se ignora.
      */
     private function assertConfigUnchanged(Tournament $tournament, TournamentData $data): void
     {
         if (($data->rounds !== null && $data->rounds !== $tournament->rounds)
             || ($data->match_duration_minutes !== null && $data->match_duration_minutes !== $tournament->match_duration_minutes)
-            || ($data->tiebreakers !== null && $data->tiebreakers !== $tournament->tiebreakers)) {
+            || ($data->tiebreakers !== null && $data->tiebreakers !== $tournament->tiebreakers)
+            || (! $data->yellow_card_limit instanceof Optional && $data->yellow_card_limit !== $tournament->yellow_card_limit)) {
             throw new CustomErrorException(Message::TOURNAMENT_CONFIG_PLANNING_ONLY, Response::HTTP_UNPROCESSABLE_ENTITY);
         }
     }

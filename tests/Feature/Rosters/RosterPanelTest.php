@@ -4,6 +4,7 @@ namespace Tests\Feature\Rosters;
 
 use App\Contracts\Services\RosterServiceInterface;
 use App\Core\Enum\Message;
+use App\Core\Enum\RegistrationStatus;
 use App\Core\Enum\Role;
 use App\Core\Enum\RosterStatus;
 use App\Core\Enum\TournamentStatus;
@@ -323,10 +324,10 @@ class RosterPanelTest extends TestCase
         $first = League::query()->orderBy('id')->firstOrFail();
         $apertura = Tournament::query()->where('league_id', $first->id)->where('name', 'Torneo Apertura')->firstOrFail();
 
-        $this->assertSame(12, $apertura->max_roster_size);
+        $this->assertSame(15, $apertura->max_roster_size);
         $statuses = Roster::query()->where('tournament_id', $apertura->id)->pluck('status')->map(fn ($s) => $s->value)->unique()->sort()->values()->all();
         $this->assertSame(['active', 'cancelled', 'pending', 'rejected', 'removed'], $statuses);
-        $this->assertSame(11, Roster::query()->where('registration_id', Registration::query()->where('tournament_id', $apertura->id)->orderBy('id')->firstOrFail()->id)
+        $this->assertSame(14, Roster::query()->where('registration_id', Registration::query()->where('tournament_id', $apertura->id)->orderBy('id')->firstOrFail()->id)
             ->whereIn('status', [RosterStatus::ACTIVE, RosterStatus::PENDING])->count());
         $this->assertTrue(Roster::query()->where('tournament_id', $apertura->id)->whereNotNull('removal_reason')->whereNull('rejoin_authorized_at')->exists());
         $this->assertTrue(Roster::query()->where('tournament_id', $apertura->id)->whereNotNull('rejoin_authorized_at')->exists());
@@ -335,5 +336,35 @@ class RosterPanelTest extends TestCase
         $this->assertTrue(Roster::query()->where('tournament_id', $running->id)->where('status', RosterStatus::ACTIVE)->exists());
         $this->assertGreaterThanOrEqual(100, Player::query()->count());
         $this->assertInstanceOf(User::class, $first->admin);
+
+        $this->assertSquadsAreComplete();
+        $rows = Roster::query()->count();
+        $players = Player::query()->count();
+
+        // Correrlo otra vez no agrega jugadores ni filas.
+        $this->seed(DevelopmentSeeder::class);
+        $this->assertSame($rows, Roster::query()->count());
+        $this->assertSame($players, Player::query()->count());
+    }
+
+    /**
+     * Cada equipo inscrito tiene de 12 a 15 activos, que cumplen la rama del torneo y no juegan en otro equipo.
+     */
+    private function assertSquadsAreComplete(): void
+    {
+        $registrations = Registration::query()
+            ->where('status', RegistrationStatus::ACTIVE)
+            ->withCount(['rosters as active_count' => fn ($roster) => $roster->where('status', RosterStatus::ACTIVE)])
+            ->get();
+        $this->assertGreaterThan(100, $registrations->count());
+
+        foreach ($registrations as $registration) {
+            $this->assertGreaterThanOrEqual(12, $registration->getAttribute('active_count'));
+            $this->assertLessThanOrEqual(15, $registration->getAttribute('active_count'));
+        }
+
+        $active = Roster::query()->where('status', RosterStatus::ACTIVE)->with(['player', 'tournament'])->get();
+        $this->assertSame(1, $active->groupBy('player_id')->map(fn ($rows) => $rows->pluck('team_id')->unique()->count())->max());
+        $this->assertTrue($active->every(fn (Roster $row) => $row->tournament->gender->accepts($row->player->gender)));
     }
 }

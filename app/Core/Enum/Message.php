@@ -518,6 +518,28 @@ class Message
         return "No se puede pasar el torneo de «{$from}» a «{$to}». Solo se permite avanzar: planeación → en curso → liguilla → finalizado.";
     }
 
+    // Sanciones.
+    public const SANCTION_TOURNAMENT_FINISHED = 'El torneo ya terminó: sus sanciones no se pueden cambiar.';
+
+    public const SANCTION_MATCH_NOT_PLAYED = 'Solo se puede sancionar desde un partido finalizado.';
+
+    public const SANCTION_TEAMS_OUT = 'Ninguno de los equipos de este partido sigue en competencia.';
+
+    public const SANCTION_TEAM_OUT = 'El equipo del jugador ya no juega en este torneo.';
+
+    public const SANCTION_PLAYER_NOT_IN_MATCH = 'El jugador no está en la plantilla activa de los equipos de este partido.';
+
+    public const SANCTION_PLAYER_SUSPENDED_TOURNAMENT = 'El jugador ya está suspendido todo el torneo.';
+
+    public const SANCTION_NOT_ACTIVE = 'La sanción ya no está activa.';
+
+    public const SANCTION_MONTHS_IN_PAST = 'Con esos meses la suspensión ya habría terminado.';
+
+    public static function getMessageSanctionBelowServed(int $served): string
+    {
+        return "Debe ser {$served} o más: ya cumplió {$served} ".($served === 1 ? 'partido' : 'partidos');
+    }
+
     // Victoria por default, baja y reemplazo de equipo.
     public const MATCH_ALREADY_PLAYED = 'El partido ya tiene resultado.';
 

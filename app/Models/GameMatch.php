@@ -41,6 +41,7 @@ class GameMatch extends Model
         'scheduled_date' => 'date',
         'original_match_datetime' => 'datetime',
         'schedule_locked' => 'boolean',
+        'generates_sanctions' => 'boolean',
         'is_walkover' => 'boolean',
         'walkover_cause' => WalkoverCause::class,
         'walkover_loser_registration_id' => 'integer',

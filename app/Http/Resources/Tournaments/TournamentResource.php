@@ -34,6 +34,8 @@ class TournamentResource extends JsonResource
             'rounds' => $this->resource->rounds,
             'match_duration_minutes' => $this->resource->match_duration_minutes,
             'walkover_goals' => $this->resource->walkover_goals,
+            // null: sin suspensión por amarillas.
+            'yellow_card_limit' => $this->resource->yellow_card_limit,
             'tiebreakers' => $this->resource->tiebreakers,
             'start_date' => $this->resource->start_date->format('Y-m-d'),
             'status' => $this->resource->status->value,
