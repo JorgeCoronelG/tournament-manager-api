@@ -8,6 +8,7 @@ use App\Core\Enum\Role as RoleEnum;
 use App\Core\Enum\UserAccountStatus;
 use App\Core\Traits\AdvancedFilter;
 use App\Core\Traits\Sortable;
+use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -23,6 +24,9 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
+    /** Días completos (hora de México) entre un cambio de foto y el siguiente. */
+    private const PHOTO_CHANGE_DAYS = 30;
+
     /** @use HasFactory<UserFactory> */
     use AdvancedFilter, HasApiTokens, HasFactory, Notifiable, SoftDeletes, Sortable;
 
@@ -69,6 +73,7 @@ class User extends Authenticatable
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'photo_changed_at' => 'datetime',
         'password' => 'hashed',
         'is_active' => 'boolean',
     ];
@@ -92,6 +97,16 @@ class User extends Authenticatable
 
             return Storage::disk('public')->url($value);
         });
+    }
+
+    /**
+     * Día desde el que puede cambiar su foto otra vez, o null si ya puede. La primera foto no cuenta como cambio.
+     */
+    public function photoChangeAvailableAt(): ?CarbonInterface
+    {
+        $available = $this->photo_changed_at?->copy()->startOfDay()->addDays(self::PHOTO_CHANGE_DAYS);
+
+        return $available !== null && $available->isFuture() ? $available : null;
     }
 
     /**

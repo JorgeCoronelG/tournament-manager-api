@@ -114,11 +114,15 @@ class SignupService implements SignupServiceInterface
         $oldPhoto = $user->getRawOriginal('photo_url');
 
         try {
-            DB::transaction(function () use ($user, $data, $path): void {
+            DB::transaction(function () use ($user, $data, $path, $oldPhoto): void {
                 if ($data->phone !== null) {
                     $user->phone = $data->phone;
                 }
                 $user->fill(['photo_url' => $path]);
+                // Siempre se permite, porque pide una selfie; si ya tenía foto, cuenta como cambio.
+                if (is_string($oldPhoto) && $oldPhoto !== '') {
+                    $user->photo_changed_at = now();
+                }
                 $user->save();
 
                 $user->roles()->syncWithoutDetaching([RoleEnum::PLAYER->value]);

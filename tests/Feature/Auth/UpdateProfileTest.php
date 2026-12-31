@@ -87,7 +87,7 @@ class UpdateProfileTest extends TestCase
 
     public function test_a_user_changes_his_photo_and_the_old_one_is_deleted(): void
     {
-        $manager = $this->createManagerUser();
+        $manager = $this->createManagerUser(['photo_url' => null]);
 
         $this->updatePhoto($manager, UploadedFile::fake()->image('selfie.jpg', 600, 800))->assertOk();
         $first = $manager->fresh()?->getRawOriginal('photo_url');
@@ -103,6 +103,28 @@ class UpdateProfileTest extends TestCase
         $this->assertNotSame($first, $second);
         Storage::disk('public')->assertMissing($first);
         $this->assertSame([$second], Storage::disk('public')->files('users/photos'));
+    }
+
+    public function test_the_photo_can_be_changed_once_every_30_days(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 28)->setTime(22, 0));
+        $manager = $this->createManagerUser(['photo_url' => null]);
+        $photo = fn () => UploadedFile::fake()->image('selfie.jpg', 600, 800);
+
+        // La primera foto no cuenta como cambio.
+        $this->updatePhoto($manager, $photo())->assertOk()->assertJsonPath('photo_change_available_at', null);
+        $this->updatePhoto($manager, $photo())->assertOk()->assertJsonPath('photo_change_available_at', '2027-01-27');
+        $kept = $manager->fresh()?->getRawOriginal('photo_url');
+
+        $this->travelTo(now()->setDate(2027, 1, 26)->setTime(23, 59));
+        $this->updatePhoto($manager->refresh(), $photo())
+            ->assertStatus(422)
+            ->assertJsonPath('error.photo.0', 'Podrás cambiar tu foto a partir del 27 de enero.');
+        $this->assertSame($kept, $manager->fresh()?->getRawOriginal('photo_url'));
+
+        // Desde ese día, a cualquier hora.
+        $this->travelTo(now()->setDate(2027, 1, 27)->setTime(0, 0));
+        $this->updatePhoto($manager->refresh(), $photo())->assertOk()->assertJsonPath('photo_change_available_at', '2027-02-26');
     }
 
     public function test_the_photo_is_required_and_must_be_an_image_big_enough(): void

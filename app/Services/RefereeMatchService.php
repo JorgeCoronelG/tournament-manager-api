@@ -112,6 +112,8 @@ class RefereeMatchService implements RefereeMatchServiceInterface
                     'last_name' => $user->last_name,
                     'user_code' => $user->user_code,
                     'photo_url' => $user->photo_url,
+                    // El árbitro ve un aviso si la cambió hace poco.
+                    'photo_changed_at' => $user->photo_changed_at?->toIso8601String(),
                     'birth_date' => $player->birth_date?->toDateString(),
                     'jersey_number' => $row->jersey_number,
                     'qr_code' => $player->qr_code,
@@ -147,27 +149,25 @@ class RefereeMatchService implements RefereeMatchServiceInterface
 
         $wasPlayed = $match->status === MatchStatus::PLAYED;
 
-        [$scans, $newEvents, $started] = DB::transaction(function () use ($match, $referee, $tournament, $registrationIds, $payload) {
+        [$scans, $started] = DB::transaction(function () use ($match, $referee, $tournament, $registrationIds, $payload) {
             $scans = [];
 
             foreach ($payload['scans'] as $scan) {
                 $scans[] = ['client_uuid' => $scan['client_uuid'], 'result' => $this->storeScan($match, $referee, $tournament, $registrationIds, $scan)->value];
             }
 
-            $newEvents = [];
-
             foreach ($payload['events'] as $event) {
-                $newEvents[] = $this->storeEvent($match, $referee, $registrationIds, $event);
+                $this->storeEvent($match, $referee, $registrationIds, $event);
             }
 
-            return [$scans, array_values(array_filter($newEvents)), $this->storeLive($match, $payload['live'])];
+            return [$scans, $this->storeLive($match, $payload['live'])];
         });
 
         $result = $this->storeResult($tournament, $match, $payload['result']);
 
         if (! $wasPlayed) {
             // Un aviso que falla no debe hacer que el celular reintente un envío que ya se guardó.
-            rescue(fn () => $this->notify($match, $started, $newEvents, $payload['result'], $result['status'] === 'saved'));
+            rescue(fn () => $this->notify($match, $started, $payload['result'], $result['status'] === 'saved'));
         }
 
         return ['scans' => $scans, 'events' => count($payload['events']), 'result' => $result];
@@ -200,12 +200,12 @@ class RefereeMatchService implements RefereeMatchServiceInterface
     }
 
     /**
-     * Avisos a los dos equipos por lo que llegó en este envío. Con el marcador final solo se avisa que terminó.
+     * Avisos a los dos equipos: el inicio y el final. Los goles y las tarjetas solo se ven en la línea del tiempo
+     * (Jorge, 29 dic 2026). Con el marcador final solo se avisa que terminó.
      *
-     * @param  list<MatchEvent>  $newEvents
      * @param  array{home_score: int, away_score: int, home_penalties: int|null, away_penalties: int|null}|null  $result
      */
-    private function notify(GameMatch $match, bool $started, array $newEvents, ?array $result, bool $finished): void
+    private function notify(GameMatch $match, bool $started, ?array $result, bool $finished): void
     {
         if ($result !== null) {
             if ($finished) {
@@ -215,25 +215,8 @@ class RefereeMatchService implements RefereeMatchServiceInterface
             return;
         }
 
-        if (! $match->isLive()) {
-            return;
-        }
-
-        if ($started) {
+        if ($started && $match->isLive()) {
             $this->notices->started($match);
-        }
-
-        $recent = array_values(array_filter($newEvents, fn (MatchEvent $event) => ! $event->is_voided && $this->isRecent($event->recorded_at)));
-
-        $this->notices->goals($match, array_values(array_filter(
-            $recent,
-            fn (MatchEvent $event) => in_array($event->type, [MatchEventType::GOAL, MatchEventType::OWN_GOAL], true)
-        )));
-
-        foreach ($recent as $event) {
-            if ($event->type === MatchEventType::RED_CARD) {
-                $this->notices->redCard($match, $event);
-            }
         }
     }
 
@@ -331,9 +314,8 @@ class RefereeMatchService implements RefereeMatchServiceInterface
      *
      * @param  list<int>  $registrationIds
      * @param  array{client_uuid: string, registration_id: int, player_id: int|null, related_player_id: int|null, type: MatchEventType, minute: int|null, period: MatchPeriod|null, recorded_at: string, is_voided: bool}  $data
-     * @return MatchEvent|null El evento si es nuevo
      */
-    private function storeEvent(GameMatch $match, User $referee, array $registrationIds, array $data): ?MatchEvent
+    private function storeEvent(GameMatch $match, User $referee, array $registrationIds, array $data): void
     {
         if (! in_array($data['registration_id'], $registrationIds, true)) {
             throw new CustomErrorException(Message::REFEREE_EVENT_TEAM_NOT_IN_MATCH, Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -361,7 +343,7 @@ class RefereeMatchService implements RefereeMatchServiceInterface
                 'synced_at' => now(),
             ])->save();
 
-            return null;
+            return;
         }
 
         $event = new MatchEvent;
@@ -379,8 +361,6 @@ class RefereeMatchService implements RefereeMatchServiceInterface
             'is_voided' => $data['is_voided'],
             'synced_at' => now(),
         ])->save();
-
-        return $event;
     }
 
     /**

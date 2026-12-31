@@ -28,6 +28,7 @@ class ServiceLogicServiceProvider extends ServiceProvider
         'GroupServiceInterface' => 'GroupService',
         'MatchServiceInterface' => 'MatchService',
         'MatchLiveNoticeServiceInterface' => 'MatchLiveNoticeService',
+        'MatchReminderServiceInterface' => 'MatchReminderService',
         'StandingServiceInterface' => 'StandingService',
         'PlayoffServiceInterface' => 'PlayoffService',
         'ScheduleServiceInterface' => 'ScheduleService',

@@ -6,11 +6,13 @@ use App\Contracts\Services\ManagerTeamSummaryServiceInterface;
 use App\Core\Enum\MatchStatus;
 use App\Core\Enum\Message;
 use App\Core\Enum\RosterStatus;
+use App\Core\Enum\TournamentGroupType;
 use App\Exceptions\CustomErrorException;
 use App\Models\GameMatch;
 use App\Models\Registration;
 use App\Models\Team;
 use App\Models\Tournament;
+use App\Models\TournamentGroup;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -119,6 +121,12 @@ class ManagerTeamSummaryService implements ManagerTeamSummaryServiceInterface
      */
     private function matches(Registration $registration): array
     {
+        // El nombre de la liguilla solo hace falta si el torneo tiene más de una (Campeonato y Recopa).
+        $manyPlayoffs = TournamentGroup::query()
+            ->where('tournament_id', $registration->tournament_id)
+            ->where('type', TournamentGroupType::PLAYOFF)
+            ->count() > 1;
+
         return array_values(GameMatch::query()
             ->where(fn (Builder $side) => $side
                 ->where('home_registration_id', $registration->id)
@@ -128,12 +136,15 @@ class ManagerTeamSummaryService implements ManagerTeamSummaryServiceInterface
             ->whereNotNull('match_datetime')
             ->orderBy('match_datetime')
             ->orderBy('id')
-            ->with(['field', 'home.team', 'away.team'])
+            ->with(['field', 'home.team', 'away.team', 'group', 'tie.matches', 'liveGoals'])
             ->get()
-            ->map(function (GameMatch $match) use ($registration): array {
+            ->map(function (GameMatch $match) use ($registration, $manyPlayoffs): array {
                 $isHome = $match->home_registration_id === $registration->id;
                 $played = $match->status === MatchStatus::PLAYED;
                 $opponent = $isHome ? $match->away : $match->home;
+                $aggregate = $match->aggregateScore();
+                $winner = $match->tieWinnerId();
+                $live = $match->isLive() ? $match->liveScore() : null;
 
                 return [
                     'id' => $match->id,
@@ -152,6 +163,22 @@ class ManagerTeamSummaryService implements ManagerTeamSummaryServiceInterface
                     ],
                     'goals_for' => $played ? self::nullableInt($isHome ? $match->home_score : $match->away_score) : null,
                     'goals_against' => $played ? self::nullableInt($isHome ? $match->away_score : $match->home_score) : null,
+                    // Liguilla, default y partido en vivo (Jorge, 29 dic 2026), siempre desde el lado de este equipo.
+                    'leg' => $match->leg,
+                    'is_walkover' => $match->is_walkover,
+                    'penalties_for' => $played ? self::nullableInt($isHome ? $match->home_penalties : $match->away_penalties) : null,
+                    'penalties_against' => $played ? self::nullableInt($isHome ? $match->away_penalties : $match->home_penalties) : null,
+                    'aggregate' => $aggregate === null ? null : [
+                        'for' => $isHome ? $aggregate['home'] : $aggregate['away'],
+                        'against' => $isHome ? $aggregate['away'] : $aggregate['home'],
+                    ],
+                    'tie_result' => $winner === null || ! $played ? null : ($winner === $registration->id ? 'won' : 'lost'),
+                    'playoff_name' => $manyPlayoffs && $match->group?->type === TournamentGroupType::PLAYOFF ? $match->group->name : null,
+                    'live' => $live === null ? null : [
+                        'period' => $match->live_period?->value,
+                        'goals_for' => $isHome ? $live['home'] : $live['away'],
+                        'goals_against' => $isHome ? $live['away'] : $live['home'],
+                    ],
                 ];
             })
             ->all());

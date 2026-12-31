@@ -75,6 +75,18 @@ class MobileRosterRequestsTest extends TestCase
             ->assertNotFound()->assertJsonPath('error', Message::PLAYER_NOT_FOUND);
     }
 
+    public function test_the_code_of_an_account_without_player_profile_has_its_own_message(): void
+    {
+        [, $manager] = $this->registrationWithManager($this->mixedTournament());
+        $other = $this->createManagerUser(['user_code' => 'EFGH6789']);
+
+        $this->getJson('/api/manager/player-lookup?user_code=efgh6789', $this->headerFor($manager))
+            ->assertStatus(422)->assertJsonPath('error', Message::PLAYER_CODE_WITHOUT_PROFILE);
+
+        $other->forceFill(['is_active' => false])->save();
+        $this->getJson('/api/manager/player-lookup?user_code=EFGH6789', $this->headerFor($manager))->assertNotFound();
+    }
+
     public function test_the_manager_sends_a_request_and_the_player_gets_an_email(): void
     {
         [$registration, $manager] = $this->registrationWithManager($this->mixedTournament());

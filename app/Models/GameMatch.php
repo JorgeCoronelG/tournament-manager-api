@@ -144,4 +144,47 @@ class GameMatch extends Model
 
         return ['home' => $home, 'away' => $this->liveGoals->count() - $home];
     }
+
+    /**
+     * Global de un cruce de ida y vuelta, en la vuelta y con los dos partidos jugados.
+     *
+     * @return array{home: int, away: int}|null
+     */
+    public function aggregateScore(): ?array
+    {
+        if ($this->leg !== 2 || $this->tie === null || $this->home_score === null || $this->away_score === null) {
+            return null;
+        }
+
+        $home = 0;
+        $away = 0;
+
+        foreach ($this->tie->matches as $leg) {
+            if ($leg->home_score === null || $leg->away_score === null) {
+                return null;
+            }
+
+            foreach ([[$leg->home_registration_id, (int) $leg->home_score], [$leg->away_registration_id, (int) $leg->away_score]] as [$registrationId, $goals]) {
+                if ($registrationId === $this->home_registration_id) {
+                    $home += $goals;
+                } elseif ($registrationId === $this->away_registration_id) {
+                    $away += $goals;
+                }
+            }
+        }
+
+        return ['home' => $home, 'away' => $away];
+    }
+
+    /**
+     * Ganador del cruce de liguilla, solo en el partido que lo decide (partido único o vuelta).
+     */
+    public function tieWinnerId(): ?int
+    {
+        if ($this->tie === null || $this->leg === 1) {
+            return null;
+        }
+
+        return $this->tie->winner_registration_id;
+    }
 }
